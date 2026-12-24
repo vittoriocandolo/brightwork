@@ -273,6 +273,9 @@ def test_softer(capsys: pytest.CaptureFixture[str], example: Path, tmp_path: Pat
     assert code == BAD_INPUT
     assert "cannot make it 90 dB softer" in err
     assert "is outside" in err
+    code, _, err = run(capsys, "softer", example, 1e300)
+    assert code == BAD_INPUT
+    assert err == f"{example}: cannot make it 1e+300 dB softer: a number is too large to compute with\n"
     # Softer layers compose: 6 then 6 is 12, up to the decimal rounding it writes.
     six = tmp_path / "six.toml"
     six.write_text(run(capsys, "softer", example, 6)[1], encoding="utf-8")
