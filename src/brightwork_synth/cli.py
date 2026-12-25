@@ -3,7 +3,8 @@
 
 """Command line (docs/guide.md): brightwork init | render | verify | extract | audition | pack.
 
-The editing commands, pitch | stretch | choke | softer, print a complete, canonical patch.
+The editing commands, pitch | stretch | choke | softer, write a complete, canonical patch, to standard output or, with
+-o, to a file.
 """
 
 from __future__ import annotations
@@ -92,45 +93,57 @@ def _patch(path: str) -> Patch:
         raise _listing(msg, e.problems) from None
 
 
-def _edit(path: str, what: str, edit: Callable[..., Patch], *args: object) -> int:
-    """Apply an editing command and print the patch."""
+def _emit(text: str, out: str | None) -> None:
+    """Write `text` to the file `out`, as UTF-8 with its own newlines, or to standard output."""
+    if out is None:
+        sys.stdout.write(text)
+        return
     try:
-        q = edit(_patch(path), *args)
+        wav.save(out, text.encode("utf-8"))
+    except OSError as e:
+        msg = f"{out}: {e.strerror or e}"
+        raise CliError(msg) from None
+
+
+def _edit(args: argparse.Namespace, what: str, edit: Callable[..., Patch], *values: object) -> int:
+    """Apply an editing command and write the patch, or say why it cannot be done."""
+    try:
+        q = edit(_patch(args.patch), *values)
     except PatchError as e:
-        msg = f"{path}: cannot {what}"
+        msg = f"{args.patch}: cannot {what}"
         raise _listing(msg, e.problems) from None
     except ArithmeticError:
-        msg = f"{path}: cannot {what}: a number is too large to compute with"
+        msg = f"{args.patch}: cannot {what}: a number is too large to compute with"
         raise CliError(msg) from None
-    sys.stdout.write(dumps(q))
+    _emit(dumps(q), args.out)
     return 0
 
 
 def cmd_init(args: argparse.Namespace) -> int:
-    """Print a preset, as a complete starting point."""
-    sys.stdout.write(dumps(loads(preset_text(args.preset))))
+    """Write a preset, as a complete starting point."""
+    _emit(dumps(loads(preset_text(args.preset))), args.out)
     return 0
 
 
 def cmd_pitch(args: argparse.Namespace) -> int:
-    """Print the patch with every frequency moved by semitones, or to a note."""
-    return _edit(args.patch, f"pitch it {args.amount}", pitch, args.amount)
+    """Write the patch with every frequency moved by semitones, or to a note."""
+    return _edit(args, f"pitch it {args.amount}", pitch, args.amount)
 
 
 def cmd_stretch(args: argparse.Namespace) -> int:
-    """Print the patch with curves' knot times rescaled."""
+    """Write the patch with curves' knot times rescaled."""
     what = f"stretch {' '.join(args.curves)} by {args.factor:g}"
-    return _edit(args.patch, what, stretch, args.curves, args.factor, args.after)
+    return _edit(args, what, stretch, args.curves, args.factor, args.after)
 
 
 def cmd_choke(args: argparse.Namespace) -> int:
-    """Print the patch with a damper that chokes it."""
-    return _edit(args.patch, f"choke it at {args.ms:g} ms", choke, args.ms, args.release)
+    """Write the patch with a damper that chokes it."""
+    return _edit(args, f"choke it at {args.ms:g} ms", choke, args.ms, args.release)
 
 
 def cmd_softer(args: argparse.Namespace) -> int:
-    """Print the same cymbal struck softer."""
-    return _edit(args.patch, f"make it {args.db:g} dB softer", softer, args.db, args.contact)
+    """Write the same cymbal struck softer."""
+    return _edit(args, f"make it {args.db:g} dB softer", softer, args.db, args.contact)
 
 
 def file_paths(out: str, files: int) -> list[Path]:
@@ -191,7 +204,7 @@ def cmd_verify(args: argparse.Namespace) -> int:
 
 
 def cmd_extract(args: argparse.Namespace) -> int:
-    """Print the patch embedded in an exported WAV."""
+    """Write the patch embedded in an exported WAV."""
     try:
         found = wav.chunks(args.wav)
     except OSError as e:
@@ -208,9 +221,9 @@ def cmd_extract(args: argparse.Namespace) -> int:
         msg = f"{args.wav}: the embedded patch is damaged"
         raise CliError(msg)
     if controls := _controls(text):
-        msg = f"{args.wav}: the embedded patch holds control characters ({controls}), which no patch does; not printed"
+        msg = f"{args.wav}: the embedded patch holds control characters ({controls}), which no patch does; not written"
         raise CliError(msg)
-    sys.stdout.write(text)
+    _emit(text, args.out)
     return 0
 
 
@@ -218,7 +231,7 @@ def _controls(text: str) -> str:
     """Return the control characters in `text` other than tab and line ends, as code points, or "" for none.
 
     TOML allows none of C0 in a patch, and a terminal acts on them and on C1 rather than showing them, so text from a
-    file holding them is never printed.
+    file holding them is never written.
     """
     found = sorted({c for c in text if unicodedata.category(c) == "Cc" and c not in "\t\n\r"})
     return ", ".join(f"U+{ord(c):04X}" for c in found)
@@ -321,15 +334,22 @@ def _release(p: argparse.ArgumentParser, what: str) -> None:
     p.add_argument("--release", type=_finite, default=DEFAULT_RELEASE_MS, metavar="MS", help=f"{what} (default 40)")
 
 
+def _output() -> argparse.ArgumentParser:
+    """Build the option of every command that writes a patch."""
+    p = argparse.ArgumentParser(add_help=False)
+    p.add_argument("-o", "--out", metavar="FILE", help="write to FILE instead of standard output")
+    return p
+
+
 def _render_commands(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
     """Add the commands that start, render, verify and extract patches."""
-    p = sub.add_parser("init", help="print a complete starting patch")
+    p = sub.add_parser("init", parents=[_output()], help="write a complete starting patch")
     p.add_argument("preset", choices=PRESETS)
     p.set_defaults(run=cmd_init)
 
     p = sub.add_parser("render", help="render a patch, a set of round-robin takes, or stereo pairs, to WAV")
     p.add_argument("patch")
-    p.add_argument("--out", required=True, help="the file; several files are written as <stem>_rr<n>.wav")
+    p.add_argument("-o", "--out", required=True, help="the file; several files are written as <stem>_rr<n>.wav")
     p.add_argument("--takes", type=int, default=1, help="round-robin files: takes take, take + 1, … (default 1)")
     p.add_argument("--stereo", action="store_true", help="two consecutive takes per file, as left and right")
     p.add_argument("--level-match", action="store_true", help="scale each file to the loudness of the first")
@@ -345,19 +365,23 @@ def _render_commands(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -
     p.add_argument("--takes", type=int, default=1)
     p.set_defaults(run=cmd_verify)
 
-    p = sub.add_parser("extract", help="print the patch embedded in an exported WAV")
+    p = sub.add_parser("extract", parents=[_output()], help="write the patch embedded in an exported WAV")
     p.add_argument("wav")
     p.set_defaults(run=cmd_extract)
 
 
 def _edit_commands(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
-    """Add the editing commands, which print a complete patch."""
-    p = sub.add_parser("pitch", help="print the patch with every frequency moved by semitones, or to a note")
+    """Add the editing commands, which write a complete patch."""
+    p = sub.add_parser(
+        "pitch", parents=[_output()], help="write the patch with every frequency moved by semitones, or to a note"
+    )
     p.add_argument("patch")
     p.add_argument("amount", help="semitones such as +2 or -3.5, or a note such as D5 for tone[1]'s lowest partial")
     p.set_defaults(run=cmd_pitch)
 
-    p = sub.add_parser("stretch", help="print the patch with curves' knot times rescaled after their peaks")
+    p = sub.add_parser(
+        "stretch", parents=[_output()], help="write the patch with curves' knot times rescaled after their peaks"
+    )
     p.add_argument("patch")
     p.add_argument("curves", nargs="+", metavar="CURVE", help="noise[N].amp, tone[N].amp, damper.amp, or all")
     p.add_argument("factor", type=_finite, help="below 1 shortens, above 1 lengthens")
@@ -369,13 +393,13 @@ def _edit_commands(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> 
     )
     p.set_defaults(run=cmd_stretch)
 
-    p = sub.add_parser("choke", help="print the patch with a damper that chokes it at a time")
+    p = sub.add_parser("choke", parents=[_output()], help="write the patch with a damper that chokes it at a time")
     p.add_argument("patch")
     p.add_argument("ms", type=_finite, metavar="MS", help="when the damper starts")
     _release(p, "its 60 dB fall")
     p.set_defaults(run=cmd_choke)
 
-    p = sub.add_parser("softer", help="print the same cymbal struck DB softer")
+    p = sub.add_parser("softer", parents=[_output()], help="write the same cymbal struck DB softer")
     p.add_argument("patch")
     p.add_argument("db", type=_finite, metavar="DB")
     p.add_argument("--contact", type=_finite, default=0.2, help="the contact exponent (default 0.2; 0 turns it off)")
@@ -406,7 +430,7 @@ def _play_commands(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> 
 
     p = sub.add_parser("pack", help="render a kit: velocity layers with takes on keys, chokes, and an SFZ mapping")
     p.add_argument("groups", nargs="+", type=_group, metavar="KEY=PATCH[,PATCH…]", help="loudest layer first")
-    p.add_argument("--out", required=True, metavar="DIR")
+    p.add_argument("-o", "--out", required=True, metavar="DIR")
     p.add_argument("--takes", type=int, default=1)
     p.add_argument("--stereo", action="store_true")
     p.add_argument("--level-match", action="store_true")

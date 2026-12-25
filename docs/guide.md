@@ -7,7 +7,7 @@ and [the validation record](validation.md).
 
 ## The workflow
 
-1. **Start from the nearest preset.** `brightwork init closed > closed.toml`. There are twenty-eight, from `closed` to
+1. **Start from the nearest preset.** `brightwork init closed -o closed.toml`. There are twenty-eight, from `closed` to
    `splash` (below).
 2. **Audition it in a pattern, over your loop.**
    `brightwork audition closed.toml open.toml --watch --bpm 120 --every 1/8 --pattern 1,1,2,1 --choke 2:1 --with loop.wav`
@@ -16,14 +16,14 @@ and [the validation record](validation.md).
 3. **Match it against the sample it should replace.**
    `brightwork audition closed.toml --watch --against reference.wav --blind --takes 8` alternates your render with the
    sample, matched in loudness, in a random order that audition reveals when you stop it.
-4. **Derive articulations and layers.** `brightwork choke open.toml 250 > half.toml` closes the open hat on a beat;
-   `brightwork stretch closed.toml all 0.7` shortens it; `brightwork softer closed.toml 8 > closed-8.toml` gives a
+4. **Derive articulations and layers.** `brightwork choke open.toml 250 -o half.toml` closes the open hat on a beat;
+   `brightwork stretch closed.toml all 0.7` shortens it; `brightwork softer closed.toml 8 -o closed-8.toml` gives a
    softer layer.
 5. **Pack the kit for the sampler.**
-   `brightwork pack 42=closed.toml,closed-8.toml 44=pedal.toml 46=open.toml --choke 46:42,44 --takes 8 --out hats/`.
+   `brightwork pack 42=closed.toml,closed-8.toml 44=pedal.toml 46=open.toml --choke 46:42,44 --takes 8 -o hats/`.
 
 Every file is exact and reproducible: `brightwork extract` gives back the exact patch of any exported file, take
-included. It never prints text holding control characters, which no patch does and a terminal would act on.
+included. It never writes text holding control characters, which no patch does and a terminal would act on.
 
 ## The presets
 
@@ -77,8 +77,11 @@ the third knot of the second noise source.
 
 ## Editing commands
 
-Each prints a complete patch; redirect it to a file. They rewrite points and never add parameters, so you can always
-keep editing the result by hand. They fail, and say why, rather than clamp.
+Each writes a complete patch: to standard output or, with `-o FILE`, as `init` and `extract` do too, to a file, as UTF-8
+with plain newlines. The file is written whole, once the edit has succeeded, so
+`brightwork pitch bell.toml D5 -o bell.toml` edits it in place, and an edit that fails leaves it as it was. On Windows,
+prefer `-o` to shell redirection: PowerShell re-encodes what it redirects. The commands rewrite points and never add
+parameters, so you can always keep editing the result by hand. They fail, and say why, rather than clamp.
 
 - **`brightwork pitch PATCH SEMITONES|NOTE`** multiplies every frequency by one ratio: band edges, spacings, partials
   and chatter rates. Each mode keeps its place in its cell and its excitation, so it is the same cymbal, resized. Times
@@ -207,7 +210,7 @@ render   178 ms
 
 ![Four layers of the closed hat by softer, on the square law](figures/kit.svg)
 
-`brightwork pack KEY=PATCH[,PATCH…]… --out DIR [--takes N] [--stereo] [--level-match] [--choke KEY:KEY,…]… [--release MS]`
+`brightwork pack KEY=PATCH[,PATCH…]… -o DIR [--takes N] [--stereo] [--level-match] [--choke KEY:KEY,…]… [--release MS]`
 renders a multisampled kit. Each `KEY=` group is one articulation on one key; its patches are velocity layers, loudest
 first, each with N takes (file j of a layer plays its patch's take + j − 1, or with `--stereo` a pair).
 

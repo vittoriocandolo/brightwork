@@ -67,12 +67,12 @@ distribution, for example `sudo apt install libportaudio2`. Leave out `[audition
 ## Quick start
 
 ```
-brightwork init closed > closed.toml                           # start from a preset
+brightwork init closed -o closed.toml                          # start from a preset
 brightwork audition closed.toml --watch --bpm 120 --every 1/8  # hear every save, in time
-brightwork render closed.toml --out closed.wav --takes 8       # eight round robins
-brightwork softer closed.toml 8 > closed-8.toml                # a softer layer
-brightwork init open > open.toml
-brightwork pack 42=closed.toml,closed-8.toml 46=open.toml --choke 46:42 --takes 8 --out hats/
+brightwork render closed.toml -o closed.wav --takes 8          # eight round robins
+brightwork softer closed.toml 8 -o closed-8.toml               # a softer layer
+brightwork init open -o open.toml
+brightwork pack 42=closed.toml,closed-8.toml 46=open.toml --choke 46:42 --takes 8 -o hats/
 ```
 
 The last command writes a kit: closed and open hats on their General MIDI keys, two velocity layers of the closed hat,

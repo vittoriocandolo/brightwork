@@ -136,7 +136,6 @@ def test_the_guides_python_runs(
 def test_the_readmes_quick_start_runs(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
-    capsys: pytest.CaptureFixture[str],
 ) -> None:
     """Run every command of the README's quick start but audition, in an empty folder, as a shell would."""
     readme_text = (ROOT / "README.md").read_text(encoding="utf-8")
@@ -148,10 +147,6 @@ def test_the_readmes_quick_start_runs(
         assert command[0] == "brightwork"
         if command[1] == "audition":  # it plays until stopped
             continue
-        args, out = (command[1:-2], command[-1]) if ">" in command else (command[1:], None)
-        assert cli.main(args) == 0, line
-        printed = capsys.readouterr().out
-        if out is not None:
-            Path(out).write_text(printed, encoding="utf-8")
+        assert cli.main(command[1:]) == 0, line
     assert len(list((tmp_path / "hats").glob("*.wav"))) == (2 + 1) * 8
     assert (tmp_path / "hats" / "hats.sfz").exists()
