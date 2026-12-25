@@ -487,6 +487,15 @@ def test_an_interrupt_or_a_closed_reader_ends_quietly(
     assert stderr.closed
 
 
+def test_what_is_printed_is_utf_8_on_every_console(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Print a patch as UTF-8 with plain newlines, on the code page and CRLF of a Windows redirect."""
+    printed = io.BytesIO()
+    monkeypatch.setattr(sys, "stdout", io.TextIOWrapper(printed, encoding="cp1252", newline="\r\n"))
+    assert cli.main(["init", "closed"]) == 0
+    sys.stdout.flush()
+    assert printed.getvalue() == dumps(loads(cli.preset_text("closed"))).encode("utf-8")
+
+
 def test_python_dash_m_runs_the_command_line(
     capsys: pytest.CaptureFixture[str],
     monkeypatch: pytest.MonkeyPatch,
