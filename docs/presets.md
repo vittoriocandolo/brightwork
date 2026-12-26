@@ -11,8 +11,8 @@ one output setting, so any of them combine into one kit. Each sound below is the
 | [closed](#closed) | 89 ms | 11.3 kHz | −32.8 LUFS | −7.9 dBFS | 25.7 dB |
 | [open](#open) | 795 ms | 10.1 kHz | −32.6 LUFS | −15.2 dBFS | 34.3 dB |
 | [pedal](#pedal) | 43 ms | 7.0 kHz | −32.1 LUFS | −7.9 dBFS | 28.2 dB |
-| [crash](#crash) | 1587 ms | 5.4 kHz | −32.5 LUFS | −11.9 dBFS | 32.2 dB |
-| [ride](#ride) | 2890 ms | 5.4 kHz | −32.5 LUFS | −14.3 dBFS | 35.4 dB |
+| [crash](#crash) | 2522 ms | 7.6 kHz | −32.4 LUFS | −18.4 dBFS | 39.6 dB |
+| [ride](#ride) | 3393 ms | 5.7 kHz | −32.5 LUFS | −15.5 dBFS | 34.2 dB |
 | [bell](#bell) | 2973 ms | 1.1 kHz | −32.5 LUFS | −19.8 dBFS | any |
 | [analog](#analog) | 49 ms | 7.5 kHz | −33.3 LUFS | −6.3 dBFS | 14.7 dB |
 | [shaker](#shaker) | 106 ms | 7.8 kHz | −32.6 LUFS | −10.3 dBFS | 29.8 dB |
@@ -20,20 +20,20 @@ one output setting, so any of them combine into one kit. Each sound below is the
 | [offbeat](#offbeat) | 440 ms | 12.3 kHz | −32.5 LUFS | −13.1 dBFS | 30.9 dB |
 | [tight](#tight) | 47 ms | 10.4 kHz | −33.1 LUFS | −6.4 dBFS | 24.3 dB |
 | [dead](#dead) | 86 ms | 4.4 kHz | −33.0 LUFS | −8.3 dBFS | 28.5 dB |
-| [wash](#wash) | 4127 ms | 4.5 kHz | −32.6 LUFS | −19.4 dBFS | 41.7 dB |
+| [wash](#wash) | 5315 ms | 5.0 kHz | −32.6 LUFS | −21.1 dBFS | 43.0 dB |
 | [house-open](#house-open) | 566 ms | 9.3 kHz | −32.6 LUFS | −12.3 dBFS | 33.5 dB |
-| [house-ride](#house-ride) | 1338 ms | 5.7 kHz | −32.5 LUFS | −13.0 dBFS | 34.4 dB |
+| [house-ride](#house-ride) | 1632 ms | 6.0 kHz | −32.6 LUFS | −15.3 dBFS | 37.7 dB |
 | [house-tamb](#house-tamb) | 80 ms | 7.8 kHz | −32.1 LUFS | −10.4 dBFS | 29.8 dB |
 | [shaker-16](#shaker-16) | 58 ms | 8.8 kHz | −32.9 LUFS | −7.7 dBFS | 27.1 dB |
 | [top](#top) | 144 ms | 10.6 kHz | −32.7 LUFS | −9.7 dBFS | 28.8 dB |
-| [trance-crash](#trance-crash) | 2222 ms | 6.3 kHz | −32.4 LUFS | −15.7 dBFS | 35.5 dB |
-| [trance-ride](#trance-ride) | 2213 ms | 6.7 kHz | −32.5 LUFS | −16.1 dBFS | 35.6 dB |
+| [trance-crash](#trance-crash) | 3188 ms | 7.8 kHz | −32.5 LUFS | −20.4 dBFS | 40.0 dB |
+| [trance-ride](#trance-ride) | 2602 ms | 7.0 kHz | −32.5 LUFS | −18.2 dBFS | 38.0 dB |
 | [analog-open](#analog-open) | 396 ms | 7.7 kHz | −32.6 LUFS | −13.8 dBFS | 25.3 dB |
 | [analog-cymbal](#analog-cymbal) | 1089 ms | 5.4 kHz | −32.6 LUFS | −16.6 dBFS | 25.5 dB |
 | [machine-closed](#machine-closed) | 64 ms | 8.5 kHz | −32.6 LUFS | −11.3 dBFS | 30.0 dB |
 | [machine-open](#machine-open) | 388 ms | 8.2 kHz | −32.5 LUFS | −16.4 dBFS | 34.3 dB |
 | [half-open](#half-open) | 386 ms | 8.7 kHz | −32.6 LUFS | −12.6 dBFS | 31.8 dB |
-| [sizzle](#sizzle) | 3156 ms | 7.7 kHz | −32.8 LUFS | −16.0 dBFS | 35.8 dB |
+| [sizzle](#sizzle) | 3414 ms | 7.8 kHz | −32.8 LUFS | −16.6 dBFS | 36.2 dB |
 | [china](#china) | 1143 ms | 4.4 kHz | −32.6 LUFS | −9.5 dBFS | 31.1 dB |
 | [splash](#splash) | 590 ms | 7.1 kHz | −32.4 LUFS | −12.1 dBFS | 32.0 dB |
 
@@ -63,7 +63,7 @@ The foot's chick: plates closing, with a lower chick in 0.9–6 kHz.
 
 ## crash
 
-A crash: modes from 400 Hz, highs decaying faster (damping 0.9), rising after the strike (bloom 0.4).
+A crash: a bright strike, then modes from 400 Hz whose highs swell (bloom 0.6) and decay sooner.
 
 [Listen: crash.wav](audio/crash.wav)
 
@@ -151,7 +151,7 @@ An open hat over 4.5–15 kHz, lower and longer than offbeat, with chatter 0.3.
 
 ## house-ride
 
-A ride: a ping at 3.5–11 kHz over a short modal tail.
+A ride: a ping at 3.5–11 kHz over a modal tail of 2.4 s.
 
 [Listen: house-ride.wav](audio/house-ride.wav)
 
@@ -183,7 +183,7 @@ A closed hat whose plates rattle.
 
 ## trance-crash
 
-A long crash over 0.5–19 kHz, its highs rising after the strike (bloom 0.6).
+A long crash over 0.5–19 kHz, its highs rising after the strike (bloom 0.8).
 
 [Listen: trance-crash.wav](audio/trance-crash.wav)
 

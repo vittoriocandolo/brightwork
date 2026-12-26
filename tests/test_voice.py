@@ -76,7 +76,7 @@ def x_exact(p: Patch, times: ArrayLike | None = None, samples: ArrayLike | None 
         w = lay.windows(bins / 8)
         e = shape(s.amp)
         total = np.zeros_like(t)
-        for b, (c, r) in enumerate(zip(lay.compression(s.damping), lay.stretch(s.bloom), strict=True)):
+        for b, (c, r) in enumerate(zip(lay.compression(s.damping, s.damping_hz), lay.stretch(s.bloom), strict=True)):
             keep = w[b] > 0
             k, a = bins[keep], amps[keep] * w[b][keep]
             # The phases are reduced exactly in integers at samples.
@@ -143,7 +143,13 @@ def test_slope_and_curvature_are_the_derivatives() -> None:
 
 VARIANTS: list[dict[str, object]] = [
     {},
-    {"noise[1].damping": 1.2, "noise[1].bloom": 0.6, "noise[1].chatter": 0.7, "noise[1].chatter_hz": 310.0},
+    {
+        "noise[1].damping": 1.2,
+        "noise[1].damping_hz": 9000.0,
+        "noise[1].bloom": 0.6,
+        "noise[1].chatter": 0.7,
+        "noise[1].chatter_hz": 310.0,
+    },
     {"noise[1].spacing_hz": 0.0, "noise[2].spacing_hz": 3.5, "damper.amp": amp((40, 1), (45, 0.2), (60, 0))},
     {"noise[1].amp": amp((2.5, 0), (3.0, 1), (40, 0.3), (110, 0)), "take": 9, "seed": 2**63 - 1},
     {"noise[1].grains_hz": 900.0, "noise[1].grain_ms": 4.0, "noise[2].grains_hz": 900.0, "noise[2].chatter": 0.5},
@@ -242,6 +248,7 @@ def test_each_sub_band_plays_the_shape_on_its_time_map(damping: float, bloom: fl
             "tone[1].partials": partials((f_ref, -60.0), (f, 0.0)),  # the quiet one sets f_ref
             "tone[1].band_hz": [f_ref, 20000.0],
             "tone[1].damping": damping,
+            "tone[1].damping_hz": f_ref,
             "tone[1].bloom": bloom,
             "tone[1].amp": knots,
         },
@@ -295,6 +302,7 @@ def test_damping_scales_decay_rates_by_the_compression() -> None:
                 "tone[1].partials": partials((f, 0.0)) if b == 0 else partials((f_ref, -60.0), (f, 0.0)),
                 "tone[1].band_hz": [f_ref, 20000.0],
                 "tone[1].damping": damping,
+                "tone[1].damping_hz": f_ref,
                 "tone[1].amp": knots,
             },
         )
@@ -304,7 +312,7 @@ def test_damping_scales_decay_rates_by_the_compression() -> None:
         starts = np.arange(0, x.size - width, width // 4)
         envelope = np.abs(np.stack([z[a : a + width] for a in starts]) @ hann)
         centre = (starts + width / 2) / RATE
-        s = float(lay.compression(damping)[b])
+        s = float(lay.compression(damping, f_ref)[b])
         tau = 0.001 + s * (centre - 0.001)  # the shape's time
         sel = (tau >= 0.001 + decay * math.log(10) / 2) & (tau <= 0.001 + 2 * decay * math.log(10))  # 10 to 40 dB down
         rates[b] = (s, -np.polyfit(centre[sel], np.log(envelope[sel]), 1)[0])

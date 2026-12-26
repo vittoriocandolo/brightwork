@@ -1,14 +1,15 @@
 instrument = "cymbal"
-schema = 1
-seed = 1                    # the cymbal: where its modes lie
+schema = 2
+seed = 3                    # the cymbal: where its modes lie
 take = 1                    # the strike: round robins use take, take + 1, …
 
 [[noise]]                   # noise[1]
-level_db   = -18.4
+level_db   = -21.3
 band_hz    = [900.0, 18000.0]
 spacing_hz = 15.0           # mean distance between modes; 0 = continuous noise
-damping    = 0.7            # content at f decays (f / f_ref)^damping times faster
-bloom      = 0.2            # and rises (f / f_ref)^bloom times slower
+damping    = 0.8            # content at f decays (f / damping_hz)^damping times faster
+damping_hz = 3000.0         # above this frequency; up to it, as the shape says
+bloom      = 0.2            # content at f rises (f / f_ref)^bloom times slower
 chatter    = 0.0            # 0 … 1: gated at chatter_hz, as plates that slap
 chatter_hz = 220.0
 grains_hz  = 0.0            # collisions per second at the shape's peak, a rattle; 0 = none
@@ -23,11 +24,12 @@ amp = [                     # shape: 0 at both ends, peak exactly 1
 ]
 
 [[noise]]                   # noise[2]
-level_db   = -16.4
+level_db   = -12.7
 band_hz    = [4000.0, 12000.0]
 spacing_hz = 40.0           # mean distance between modes; 0 = continuous noise
-damping    = 1.0            # content at f decays (f / f_ref)^damping times faster
-bloom      = 0.0            # and rises (f / f_ref)^bloom times slower
+damping    = 1.0            # content at f decays (f / damping_hz)^damping times faster
+damping_hz = 4000.0         # above this frequency; up to it, as the shape says
+bloom      = 0.0            # content at f rises (f / f_ref)^bloom times slower
 chatter    = 0.0            # 0 … 1: gated at chatter_hz, as plates that slap
 chatter_hz = 220.0
 grains_hz  = 0.0            # collisions per second at the shape's peak, a rattle; 0 = none
@@ -41,11 +43,12 @@ amp = [                     # shape: 0 at both ends, peak exactly 1
 ]
 
 [[noise]]                   # noise[3]
-level_db   = -24.4
+level_db   = -20.7
 band_hz    = [2500.0, 19000.0]
 spacing_hz = 0.0            # mean distance between modes; 0 = continuous noise
-damping    = 0.0            # content at f decays (f / f_ref)^damping times faster
-bloom      = 0.0            # and rises (f / f_ref)^bloom times slower
+damping    = 0.0            # content at f decays (f / damping_hz)^damping times faster
+damping_hz = 2500.0         # above this frequency; up to it, as the shape says
+bloom      = 0.0            # content at f rises (f / f_ref)^bloom times slower
 chatter    = 0.0            # 0 … 1: gated at chatter_hz, as plates that slap
 chatter_hz = 220.0
 grains_hz  = 0.0            # collisions per second at the shape's peak, a rattle; 0 = none

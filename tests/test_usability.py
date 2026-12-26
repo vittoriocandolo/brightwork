@@ -264,8 +264,8 @@ def test_raise_the_crash_bloom() -> None:
     p = ref("crash")
     more = edit(p, **{"noise[1].bloom": 1.0})  # one field
 
-    def build_up(x: Floats) -> float:  # the highs after the strike against the highs at it
-        return band_energy(x, 8000, 18000, 20, 60) / band_energy(x, 8000, 18000, 0, 4)
+    def build_up(x: Floats) -> float:  # the highs' swell against their level once the strike, 25 ms long, is over
+        return band_energy(x, 8000, 18000, 100, 100) / band_energy(x, 8000, 18000, 25, 40)
 
     assert build_up(audio(more)) > 1.5 * build_up(audio(p))
 

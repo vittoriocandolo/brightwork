@@ -13,12 +13,12 @@ The first public release. The presets' voicing may change in later versions, and
 ### Added
 
 - A one-voice hi-hat, cymbal and percussion synthesizer: noise sources of seeded modes or continuous noise in a band,
-  tones of square or sine partials struck at zero phase or free, damping and bloom that make high frequencies decay
-  faster and rise later, chatter that gates a source as plates that slap, a damper over every source, and a tanh drive,
-  all computed at 32 times the sample rate. A render depends only on its patch: the cymbal is its seed, the strike its
-  take.
+  tones of square or sine partials struck at zero phase or free, damping that makes frequencies above a chosen one decay
+  faster, bloom that makes high ones rise later, chatter that gates a source as plates that slap, a damper over every
+  source, and a tanh drive, all computed at 32 times the sample rate. A render depends only on its patch: the cymbal is
+  its seed, the strike its take.
 - The validated domain: every render reports whether it lies where its aliasing is demonstrated below −100 dB, from a
-  rule refit on an adversarial grid of 1,188 fixtures, with the cause of any predicted aliasing and the drive headroom
+  rule refit on an adversarial grid of 1,405 fixtures, with the cause of any predicted aliasing and the drive headroom
   left before the status changes. `brightwork verify` checks a render against a reference rendered at 128 times the base
   rate, itself checked against one at 256.
 - Rattles for shakers, tambourines, maracas and cabasas: any source can sound at a seeded stream of collisions,
