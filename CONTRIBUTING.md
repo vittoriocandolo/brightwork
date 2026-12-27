@@ -98,8 +98,10 @@ the closed hat's. On PyPI the README's links point into the repository at the re
 
 The decimators and interpolators ship as data in `src/brightwork_synth/data`, checked by SHA-256.
 `uv run python -m tools.design_decimator --check` and `uv run python -m tools.design_interpolator --check` design them
-again with the current NumPy and SciPy and compare the designs with what ships. Without `--check` they replace the
-shipped data, which changes every render.
+again with the current NumPy and SciPy and compare the designs with what ships. A decimator must be the same filter: the
+same length, and the same passband and stopband to 10⁻⁴ dB. Its taps differ by up to about 10⁻⁹ between platforms and
+library versions, since the minimum-phase method takes the logarithm of a spectrum 116 dB down; the shipped data, not a
+fresh design, is what renders use. Without `--check` they replace the shipped data, which changes every render.
 
 ## Releasing
 
