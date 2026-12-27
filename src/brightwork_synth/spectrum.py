@@ -70,7 +70,8 @@ def _check(seed: int, take: int | None = None) -> None:
 def _stream(key: bytes, *ids: int, words: int) -> NDArray[np.uint64]:
     """Return `words` 53-bit unsigned integers from SHAKE-256 over the key and the 8-byte little-endian ids."""
     data = hashlib.shake_256(key + b"".join(i.to_bytes(8, "little") for i in ids)).digest(8 * words)
-    return np.frombuffer(data, dtype="<u8") >> np.uint64(11)
+    out: NDArray[np.uint64] = np.frombuffer(data, dtype="<u8") >> np.uint64(11)
+    return out
 
 
 def _rayleigh(words: NDArray[np.uint64]) -> tuple[Floats, Floats]:
@@ -113,7 +114,8 @@ def mode_offsets(seed: int, cells: int) -> Floats:
 def free_phases(seed: int, take: int, tone: int, count: int) -> Floats:
     """Return uniform phases for the partials of tone `tone`, numbered from 1."""
     _check(seed, take)
-    return 2.0 * np.pi * _stream(PHASE_KEY, seed, take, tone, words=count).astype(float) * 2.0**-53
+    phases: Floats = 2.0 * np.pi * _stream(PHASE_KEY, seed, take, tone, words=count).astype(float) * 2.0**-53
+    return phases
 
 
 @functools.lru_cache(maxsize=32)
