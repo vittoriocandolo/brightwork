@@ -197,7 +197,9 @@ def voice(p: Patch) -> Voice:
                     float(c),
                     float(r),
                 )
-                for b, (c, r) in enumerate(zip(lay.compression(s.damping), lay.stretch(s.bloom), strict=True))
+                for b, (c, r) in enumerate(
+                    zip(lay.compression(s.damping, s.damping_hz), lay.stretch(s.bloom), strict=True)
+                )
             )
         collisions = grains(shape, float(s.grains_hz), float(s.grain_ms), p.seed, p.take) if gain else None
         sources.append(

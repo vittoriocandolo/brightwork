@@ -101,16 +101,20 @@ domain counts.
 
 ## Damping and bloom
 
-![The crash's sub-band envelopes: the higher, the later the peak and the sooner the fall](figures/subbands.svg)
+![The crash's sub-band envelopes: the higher, the later the peak; above 2.1 kHz, the sooner the fall](figures/subbands.svg)
 
-High modes decay faster, and after a hard strike energy climbs from the struck modes to higher ones. With f_ref the
-higher of a source's lower band edge and its lowest partial, content at f plays the shape's decay (f/f_ref)^`damping`
-times faster and its rise (f/f_ref)^`bloom` times slower.
+High modes decay faster, and after a hard strike energy climbs from the struck modes to higher ones. Content at f above
+`damping_hz` plays the shape's decay (f/`damping_hz`)^`damping` times faster. With f_ref the higher of a source's lower
+band edge and its lowest partial, content at f above f_ref plays the shape's rise (f/f_ref)^`bloom` times slower.
+
+The damping has a frequency of its own because a cymbal's decay does not shorten from its lowest modes up. In the
+recordings measured, of two suspended cymbals, a crash, a ride and a flat ride, it is about level up to 1–3 kHz and
+shortens above, as [the validation record](validation.md#recorded-cymbals) shows.
 
 This is exact. A source is split into sub-bands, centred every 1/(2·max(damping, bloom)) octaves from f_ref, whose cos²
 windows in log frequency sum to exactly 1. Each sub-band plays the shape on its own time map, its rise stretched and its
 decay compressed, which is again a Hermite curve peaking at exactly 1. The closed hat's plates have 3 sub-bands and the
-crash's 12; with damping and bloom at 0 a source is one table, exactly the unsplit source.
+crash's 8; with damping and bloom at 0 a source is one table, exactly the unsplit source.
 
 ## Chatter
 
@@ -206,8 +210,8 @@ matrix product per block it costs about 6 ns per internal sample, a fifth of a p
 **Why 32 times.** K is the smallest factor within the performance budget at which every preset is inside the validated
 domain with at least 3 dB of drive headroom, over seeds 1–4 × takes 1–4. At 16× the analog preset, whose square
 oscillators start in 20 µs, is inside in only 7 of its 16 seeds and takes; at 32× every preset is inside with at least
-10 dB of drive headroom ([validation](validation.md#the-frozen-policy)). A 5 s crash renders in at most 0.73 s and an 8
-s ride in at most 0.6 s from 44.1 to 96 kHz ([performance](validation.md#performance)).
+10 dB of drive headroom ([validation](validation.md#the-frozen-policy)). A 5 s crash renders in at most 0.86 s and an 8
+s ride in at most 0.87 s from 44.1 to 96 kHz ([performance](validation.md#performance)).
 
 Synthesis runs in blocks of 2¹⁸ samples aligned to the start, and the interpolation and the decimation are matrix
 products in fixed blocks, each on one thread; parallelism is across blocks. Every sample is therefore computed the same
@@ -235,7 +239,7 @@ every 0.5 dB of drive and both sides of every drive at which the knee slew drops
 presets' recorded neighbourhoods ([validation](validation.md#neighbourhoods)).
 
 `brightwork verify` renders the reference itself, at 128 times the base rate, checked against one at 256, and compares.
-The grid of 1,381 patches built from combined corners of the valid domain, the presets and their neighbourhoods are in
+The grid of 1,405 patches built from combined corners of the valid domain, the presets and their neighbourhoods are in
 [the validation record](validation.md).
 
 ![Every preset's drive headroom](figures/headroom.svg)
@@ -254,7 +258,8 @@ strikes differ and centred where they agree.
 
 **Dynamics.** A patch is one hit at its hardest. `softer` derives the same cymbal struck softer: every source level
 falls by the decibels asked for, before the drive, and by Hertz's contact law every rise lengthens by v^(−1/5) and every
-upper band edge falls by v^(1/5), with v the softer hit's amplitude ratio.
+upper band edge falls by v^(1/5), with v the softer hit's amplitude ratio. A source whose upper edge would reach its
+lower one refuses the softer strike: the crash's 10–18 kHz strike does past 25.5 dB.
 
 ## Files
 

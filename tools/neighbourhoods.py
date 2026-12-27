@@ -43,6 +43,7 @@ KILO = 1000.0
 
 STEPS = {
     "damping": [i / 4 for i in range(13)],
+    "damping_hz": [62.5 * 2.0**k for k in range(9)],  # 62.5 Hz to 16 kHz
     "bloom": [i / 4 for i in range(13)],
     "chatter": [i / 10 for i in range(11)],
     "spacing_hz": [0.0, 1.0, 2.0, 4.0, 7.0, 10.0, 14.0, 20.0, 28.0, 40.0, 56.0, 80.0, 113.0, 160.0, 200.0],
@@ -60,6 +61,7 @@ CONTROLS = (
     "band high",
     "spacing_hz",
     "damping",
+    "damping_hz",
     "bloom",
     "chatter",
     "grains_hz",
@@ -190,7 +192,7 @@ def text(v: float, control: str) -> str:
     """Write a control's value in its unit."""
     if control == "length":
         return f"{v:.2f}×"
-    if control.startswith("band"):
+    if control.startswith("band") or control == "damping_hz":
         return f"{v / KILO:.3g} kHz" if v >= KILO else f"{v:.3g} Hz"
     return f"{v:g}"
 

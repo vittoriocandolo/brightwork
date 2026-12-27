@@ -23,7 +23,7 @@ settings.load_profile("reproducible")
 # The illustrative patch of the patch reference (docs/patch.md): a closed hi-hat.
 EXAMPLE = """\
 instrument = "cymbal"
-schema = 1
+schema = 2
 seed = 1                    # the cymbal: where its modes lie
 take = 1                    # the strike: round robins use take, take + 1, …
 
@@ -31,8 +31,9 @@ take = 1                    # the strike: round robins use take, take + 1, …
 level_db   = -2.0
 band_hz    = [6000.0, 16000.0]
 spacing_hz = 14.0           # mean distance between modes; 0 = continuous noise
-damping    = 0.5            # content at f decays (f / 6 kHz)^0.5 times faster
-bloom      = 0.0            # and rises (f / 6 kHz)^bloom times slower
+damping    = 0.5            # content at f decays (f / damping_hz)^damping times faster
+damping_hz = 6000.0         # above this frequency; up to it, as the shape says
+bloom      = 0.0            # content at f rises (f / f_ref)^bloom times slower
 chatter    = 0.0            # 0 … 1: gated at chatter_hz, as plates that slap
 chatter_hz = 220.0
 grains_hz  = 0.0            # collisions per second at the shape's peak, a rattle; 0 = none
@@ -51,6 +52,7 @@ level_db   = -10.0
 band_hz    = [3000.0, 18000.0]
 spacing_hz = 0.0
 damping    = 0.0
+damping_hz = 3000.0
 bloom      = 0.0
 chatter    = 0.0
 chatter_hz = 220.0
@@ -98,6 +100,7 @@ TONE = {
     ],
     "band_hz": [7000.0, 16000.0],
     "damping": 0.3,
+    "damping_hz": 7000.0,
     "bloom": 0.0,
     "chatter": 0.0,
     "chatter_hz": 220.0,

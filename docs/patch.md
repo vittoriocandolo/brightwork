@@ -10,7 +10,7 @@ may be absent, meaning none. The parser refuses anything outside the valid domai
 
 ```toml
 instrument = "cymbal"
-schema = 1
+schema = 2
 seed = 1                    # the cymbal: where its modes lie
 take = 1                    # the strike: round robins use take, take + 1, …
 
@@ -18,8 +18,9 @@ take = 1                    # the strike: round robins use take, take + 1, …
 level_db   = -2.0
 band_hz    = [6000.0, 16000.0]
 spacing_hz = 14.0           # mean distance between modes; 0 = continuous noise
-damping    = 0.5            # content at f decays (f / 6 kHz)^0.5 times faster
-bloom      = 0.0            # and rises (f / 6 kHz)^bloom times slower
+damping    = 0.5            # content at f decays (f / damping_hz)^damping times faster
+damping_hz = 6000.0         # above this frequency; up to it, as the shape says
+bloom      = 0.0            # content at f rises (f / f_ref)^bloom times slower
 chatter    = 0.0            # 0 … 1: gated at chatter_hz, as plates that slap
 chatter_hz = 220.0
 grains_hz  = 0.0            # collisions per second at the shape's peak, a rattle; 0 = none
@@ -38,6 +39,7 @@ level_db   = -10.0
 band_hz    = [3000.0, 18000.0]
 spacing_hz = 0.0
 damping    = 0.0
+damping_hz = 3000.0
 bloom      = 0.0
 chatter    = 0.0
 chatter_hz = 220.0
@@ -82,8 +84,9 @@ partials   = [              # loudest exactly 0 dB; sounds at the nearest 1/8 Hz
   { hz = 522.7, level_db = 0.0 }, { hz = 540.0, level_db = 0.0 }, { hz = 800.0, level_db = 0.0 },
 ]
 band_hz    = [7000.0, 16000.0]
-damping    = 0.3            # f_ref: the higher of the band's lower edge and the lowest partial
-bloom      = 0.0
+damping    = 0.3
+damping_hz = 7000.0
+bloom      = 0.0            # f_ref: the higher of the band's lower edge and the lowest partial
 chatter    = 0.0
 chatter_hz = 220.0
 grains_hz  = 0.0
@@ -119,8 +122,9 @@ Up to four `[[noise]]` tables.
 | `level_db` | −inf, −90 – +24 | The source's level. `-inf` silences it exactly; a silent source never lengthens the file. |
 | `band_hz` | 20 ≤ low < high ≤ 20,000 | Second-order skirts, half power at the edges. Editing the band reweights the same lines; it never rerolls them. |
 | `spacing_hz` | 0, or 1 – 200 | 0 is continuous noise: every line of the 1/8 Hz grid sounds, as for a stick's tick. From 1 Hz up, the source is **modes**: one per `spacing_hz` cell, at a place within its cell that the seed decides. |
-| `damping` | 0 – 3 | Content at f decays (f / f_ref)^damping times faster than the shape says; f_ref is the band's lower edge. |
-| `bloom` | 0 – 3 | Content at f rises (f / f_ref)^bloom times slower: the highs build up after the strike. |
+| `damping` | 0 – 3 | Content at f above `damping_hz` decays (f / `damping_hz`)^damping times faster than the shape says. |
+| `damping_hz` | 20 – 20,000 | Where the damping starts: up to it the source decays as the shape says. |
+| `bloom` | 0 – 3 | Content at f rises (f / f_ref)^bloom times slower: the highs build up after the strike. f_ref is the band's lower edge. |
 | `chatter` | 0 – 1 | Gates the source at `chatter_hz` while its shape sounds, as plates that slap: 0 is off, 1 full depth. |
 | `chatter_hz` | 10 – 4,000 | The gate's rate. |
 | `amp` | 3 – 32 knots | The source's shape. |
@@ -143,15 +147,16 @@ Up to two `[[tone]]` tables: partials that you place.
 | `wave` | `sine`, `square` | A square sums its odd harmonics up to 20 kHz at 1/n, band-limited by construction. |
 | `phase` | `strike`, `free` | `strike`: every partial starts at zero, the same in every take, as struck modes do. `free`: phases drawn per take, as free-running oscillators. |
 | `partials` | 1 – 16 | `{ hz, level_db }`, increasing by at least 1/8 Hz, 20 Hz – 20 kHz; the loudest exactly 0 dB. Each sounds at the nearest 1/8 Hz, which the report shows. |
-| `band_hz`, `damping`, `bloom`, `chatter`, `chatter_hz`, `amp` | as for noise | f_ref is the higher of the band's lower edge and the lowest partial. |
+| `band_hz`, `damping`, `damping_hz`, `bloom`, `chatter`, `chatter_hz`, `amp` | as for noise | f_ref is the higher of the band's lower edge and the lowest partial. |
 
 `tone[1]`'s lowest partial is also the root note written into the file, so samplers map a pitched cymbal by key.
 
 ### Damping and bloom
 
 Higher modes of a cymbal decay faster, and after a hard strike energy moves from the struck modes up into higher ones,
-so the highs build up. `damping` and `bloom` say how much, per source, from its f_ref up. Below f_ref both are 1: the
-shape is exactly the decay and rise at the bottom of the source.
+so the highs build up. `damping` and `bloom` say how much, per source. A source decays exactly as its shape says up to
+`damping_hz`, and faster above it; it rises as its shape says up to f_ref, and slower above it. `damping_hz` is a
+frequency of its own, so moving a band's edge leaves the decay of what stays in the band as it was.
 
 The renderer splits each source into sub-bands half an octave apart at damping or bloom 1 (finer at higher values), each
 playing the shape on its own time map, and crossfades them in frequency; the report gives their number. Between two
@@ -279,7 +284,7 @@ The parser refuses, listing every problem with its path:
 | `spacing_hz` | 0, or 1–200 |
 | partials | 1–16 per tone, strictly increasing, 20 Hz – 20 kHz; levels −60 – 0 dB, with the loudest exactly 0 |
 | `wave` / `phase` | `"sine"` or `"square"` / `"strike"` or `"free"` |
-| `damping`, `bloom` | 0 – 3, with (20 kHz / f_ref)^damping and (20 kHz / f_ref)^bloom ≤ 1000 |
+| `damping`, `bloom` | 0 – 3, with (20 kHz / `damping_hz`)^damping and (20 kHz / f_ref)^bloom ≤ 1000 |
 | `chatter` / `chatter_hz` | 0 – 1 / 10 – 4,000 |
 | storage `bits` / `rate_hz` / `filter_hz` | 0 or 2 – 16 / 4 – 96 kHz / 1 – 20 kHz |
 | `grains_hz` / `grain_ms` | 0, or 0.125 – 4,000 / 1 – 1,000, with grains_hz · grain_ms / 1000 ≤ 64 collisions ringing at once |

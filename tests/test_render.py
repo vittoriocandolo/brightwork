@@ -155,7 +155,7 @@ def test_a_later_knot_never_changes_earlier_samples() -> None:
     # PCHIP slopes are local: the new value at 120 ms moves the slope at 70 ms, which reaches back only to the knot at
     # 30 ms. The top sub-band plays the decay √2·√2 = 2 times faster, so that knot sounds at 0.3 + 29.7 / 2 ms there,
     # and the decimator is causal.
-    s = float(spectrum.layout(6000.0, 0.5, 0.0).compression(0.5)[-1])
+    s = float(spectrum.layout(6000.0, 0.5, 0.0).compression(0.5, 6000.0)[-1])
     assert s == TOP_COMPRESSION
     m = int((0.0003 + 0.0297 / s) * 48000)
     assert np.array_equal(a[:m], b[:m])

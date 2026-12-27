@@ -55,7 +55,7 @@ DESCRIPTIONS = {
     "closed": "A closed hi-hat: plates of modes 14 Hz apart over 6–16 kHz, and a stick tick.",
     "open": "The open hat: the same plates ringing for 1.3 s, with chatter 0.25.",
     "pedal": "The foot's chick: plates closing, with a lower chick in 0.9–6 kHz.",
-    "crash": "A crash: modes from 400 Hz, highs decaying faster (damping 0.9), rising after the strike (bloom 0.4).",
+    "crash": "A crash: a bright strike, then modes from 400 Hz whose highs swell (bloom 0.6) and decay sooner.",
     "ride": "A ride: a stick ping over a sustained modal tail.",
     "bell": "A ride's bell: a few strong sine partials, long, at a definite pitch.",
     "analog": "A closed hat of six square oscillators through a band.",
@@ -66,11 +66,11 @@ DESCRIPTIONS = {
     "dead": "A damped hat over 2.5–10 kHz with damping 2, its highs decaying almost at once.",
     "wash": "A ride struck with a soft mallet: its highs rise after the strike (bloom 0.6) and ring for seconds.",
     "house-open": "An open hat over 4.5–15 kHz, lower and longer than offbeat, with chatter 0.3.",
-    "house-ride": "A ride: a ping at 3.5–11 kHz over a short modal tail.",
+    "house-ride": "A ride: a ping at 3.5–11 kHz over a modal tail of 2.4 s.",
     "house-tamb": "A short tambourine stroke: jingles ringing, then a short rattle.",
     "shaker-16": "A short shaker stroke for sixteenths.",
     "top": "A closed hat whose plates rattle.",
-    "trance-crash": "A long crash over 0.5–19 kHz, its highs rising after the strike (bloom 0.6).",
+    "trance-crash": "A long crash over 0.5–19 kHz, its highs rising after the strike (bloom 0.8).",
     "trance-ride": "A ride: a modal tail over 0.9–18 kHz and a ping at 4–12 kHz.",
     "analog-open": "The six squares of analog, open.",
     "analog-cymbal": "The six squares of analog as a cymbal, through a wider band.",
@@ -317,7 +317,7 @@ def flow_figure() -> str:
 
 
 def subbands_figure() -> str:
-    """Draw the crash's sub-band envelopes: higher sub-bands rise later (bloom) and fall sooner (damping)."""
+    """Draw the crash's sub-band envelopes: higher ones rise later (bloom) and, above 2.1 kHz, fall sooner (damping)."""
     v = voice.voice(loads(cli.preset_text("crash")))
     plates = v.sources[0]
     t = np.linspace(0.0, 2.5, 2501)
@@ -329,7 +329,8 @@ def subbands_figure() -> str:
     centres = plates.layout.centres
     labels = ", ".join(f"{centres[plates.subbands.index(sb)] / 1000:.1f}" for sb in shown)
     subtitle = (
-        f"crash plates, sub-bands centred at {labels} kHz: the higher, the later the peak and the sooner the fall"
+        f"crash plates, sub-bands centred at {labels} kHz: the higher, the later the peak; above 2.1 kHz, the sooner "
+        "the fall"
     )
     return svg(350, "Damping and bloom", subtitle, "".join(body), "The crash's sub-band envelopes over time")
 

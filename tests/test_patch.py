@@ -16,7 +16,7 @@ import numpy as np
 import pytest
 
 from brightwork_synth import cli, patch, tuning
-from brightwork_synth.patch import PatchError, dumps, from_dict, loads
+from brightwork_synth.patch import SCHEMA, PatchError, dumps, from_dict, loads, to_dict
 
 from .conftest import EXAMPLE, TONE, edit, example, make, make_tone
 
@@ -68,6 +68,7 @@ def test_example_parses() -> None:
         (6000.0, 16000.0),
         14.0,
         0.5,
+        6000.0,
         0.0,
         0.0,
         220.0,
@@ -102,6 +103,7 @@ def random_patch(rng: np.random.Generator) -> patch.Patch:
         top = math.log(1000) / math.log(max(20000 / f_ref, 1.0001))
         return {
             "damping": float(rng.uniform(0, min(3, top))),
+            "damping_hz": float(rng.uniform(f_ref, 20000)),
             "bloom": float(rng.choice([0.0, rng.uniform(0, min(0.5, top))])),
             "chatter": float(rng.uniform(0, 1)),
             "chatter_hz": float(rng.uniform(10, 4000)),
@@ -206,11 +208,16 @@ def test_instrument_comes_first(example_dict: dict[str, Any]) -> None:
 
 def test_schema_versions(example_dict: dict[str, Any]) -> None:
     """Refuse a missing, wrongly typed or newer schema, alone, before any other problem."""
-    for bad, message in ((2, "unsupported version 2"), ("1", "expected an integer"), (True, "expected an integer")):
+    for bad, message in (
+        (3, "unsupported version 3"),
+        (0, "unsupported version 0"),
+        ("1", "expected an integer"),
+        (True, "expected an integer"),
+    ):
         assert message in problems(from_dict, dict(example_dict, schema=bad))[0]
     d = {k: v for k, v in example_dict.items() if k != "schema"}
     assert problems(from_dict, d) == ["schema: missing"]
-    assert len(problems(from_dict, dict(example_dict, schema=2, colour="red"))) == 1
+    assert len(problems(from_dict, dict(example_dict, schema=3, colour="red"))) == 1
 
 
 def test_integers_accepted_for_floats_but_not_booleans() -> None:
@@ -385,13 +392,53 @@ def test_tones() -> None:
     assert low.f_ref == low.partials[0][0]
 
 
+def schema_1(d: dict[str, Any]) -> dict[str, Any]:
+    """Return a patch's data as schema 1 wrote it, without where the damping starts."""
+    old = copy.deepcopy(dict(d, schema=1))
+    for source in (*old.get("noise", []), *old.get("tone", [])):
+        del source["damping_hz"]
+    return old
+
+
+def test_a_schema_1_patch_is_damped_from_where_it_always_was() -> None:
+    """Read schema 1 with each damping from its band's lower edge, or a tone's lowest partial when that is higher."""
+    d = to_dict(make_tone(**{"tone[1].band_hz": [300, 16000.0]}))
+    p = from_dict(schema_1(d))
+    assert [s.damping_hz for _, s in p.sources] == [6000.0, 3000.0, 300.0]
+    d["tone"][0]["band_hz"] = [100.0, 16000.0]
+    assert from_dict(schema_1(d)).tone[0].damping_hz == d["tone"][0]["partials"][0]["hz"]
+    assert to_dict(p)["schema"] == SCHEMA
+    assert loads(dumps(p)) == p
+
+
+def test_a_schema_1_patch_is_refused_for_its_own_fields(example_dict: dict[str, Any]) -> None:
+    """Refuse schema 2's field in schema 1, and report a malformed band once, not its damping's start too."""
+    old = schema_1(example_dict)
+    old["noise"][0]["damping_hz"] = 500.0
+    assert problems(from_dict, old) == ["noise[1].damping_hz: unknown field in schema 1"]
+    for band, message in (
+        (["low", 16000.0], "noise[1].band_hz[1]: expected a number, found a string"),
+        ([10.0, 16000.0], "noise[1].band_hz[1]: 10 is outside 20 … 20000"),
+        ([], "noise[1].band_hz: expected [low, high] in Hz"),
+        (6000.0, "noise[1].band_hz: expected [low, high] in Hz"),
+    ):
+        old = schema_1(example_dict)
+        old["noise"][0]["band_hz"] = band
+        assert problems(from_dict, old) == [message]
+    old = schema_1(example_dict)
+    del old["noise"][0]["band_hz"]
+    assert problems(from_dict, old) == ["noise[1].band_hz: missing"]
+
+
 def test_damping_and_bloom_limits() -> None:
     """Refuse damping or bloom past 1000-fold at 20 kHz, and a sub-band that would end after 8 s."""
     # (20 kHz / 300 Hz)^damping must stay within 1000: damping 1.64 passes, 1.65 does not.
-    make(**{"noise[1].band_hz": [300.0, 18000.0], "noise[1].damping": 1.64})
-    found = reject(**{"noise[1].band_hz": [300.0, 18000.0], "noise[1].damping": 1.65})
+    make(**{"noise[1].damping_hz": 300.0, "noise[1].damping": 1.64})
+    found = reject(**{"noise[1].damping_hz": 300.0, "noise[1].damping": 1.65})
     assert len(found) == 1
-    assert found[0].startswith("noise[1]: damping 1.65 and bloom 0 compress or stretch")
+    assert found[0].startswith("noise[1]: damping 1.65 from 300 Hz and bloom 0 from 6000 Hz compress or stretch")
+    make(**{"noise[1].band_hz": [300.0, 18000.0], "noise[1].damping": 3.0})  # the band's edge is bloom's alone
+    assert len(reject(**{"noise[1].band_hz": [300.0, 18000.0], "noise[1].bloom": 1.65})) == 1
     # Bloom stretches the rise of the high sub-bands; none may end after 8 s.
     slow = amp((0, 0), (500, 1), (7000, 0))
     make(**{"noise[1].amp": slow, "noise[1].bloom": 0.1, "noise[1].damping": 0.5})
@@ -405,6 +452,7 @@ def test_damping_and_bloom_limits() -> None:
     [
         ("noise[1].level_db", [-90, 24], [-90.1, 24.1]),
         ("noise[1].damping", [0, 3], [-0.001, 3.001]),
+        ("noise[1].damping_hz", [20, 20000], [19.999, 20000.001]),
         ("noise[2].bloom", [0, 3], [-0.01, 3.01]),
         ("noise[2].chatter", [0, 1], [-0.01, 1.01]),
         ("noise[2].chatter_hz", [10, 4000], [9.9, 4000.1]),
@@ -572,6 +620,8 @@ def test_pitch_scales_every_frequency_and_keeps_the_times() -> None:
     assert up.noise[0].band_hz == (6000.0, 18000.0)
     assert up.noise[0].spacing_hz == 2 * p.noise[0].spacing_hz
     assert up.noise[0].chatter_hz == 2 * p.noise[0].chatter_hz
+    assert up.noise[0].damping_hz == 2 * p.noise[0].damping_hz
+    assert up.tone[0].damping_hz == 2 * p.tone[0].damping_hz
     assert up.tone[0].partials[0] == (410.6, 0.0)
     assert up.tone[0].band_hz == (6000.0, 16000.0)
     assert up.noise[0].amp == p.noise[0].amp

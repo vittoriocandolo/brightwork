@@ -36,21 +36,22 @@ from brightwork_synth.render import FAMILY, decimator, render
 if TYPE_CHECKING:
     from collections.abc import Callable
 
-# (label, preset, length in ms, a third source, the budget in s)
+# (label, preset, length in ms, a fourth source, the budget in s)
 CASES = (
     ("closed hat 0.25 s, 2 sources", "closed", 250.0, False, 0.25),
     ("open hat 1.5 s, 2 sources", "open", 1500.0, False, 0.5),
-    ("crash 5 s, 3 sources", "crash", 5000.0, True, 1.5),
+    ("crash 5 s, 4 sources", "crash", 5000.0, True, 1.5),
     ("ride 8 s, 3 sources", "ride", 8000.0, False, 2.0),
 )
 RATES = (44100, 48000, 88200, 96000, 176400, 192000)
 REPEAT = 3  # takes timed per case, the fastest counted
 KIT_S, MEMORY_MIB = 30.0, 500
-LOW_TAIL = Noise(  # a third source with a low band, under the crash
+LOW_TAIL = Noise(  # a fourth source with a low band, under the crash
     -12.0,
     (300.0, 6000.0),
     0.0,
     0.3,
+    300.0,
     1.0,
     0.0,
     220.0,
@@ -77,11 +78,11 @@ def _memory() -> int:
     sys.exit("the benchmark reads peak memory from the resource module, which Windows lacks")
 
 
-def _hit(name: str, rate: int, ms: float, *, third: bool) -> Hit:
+def _hit(name: str, rate: int, ms: float, *, low_tail: bool) -> Hit:
     """Time a preset, stretched to `ms`, at a rate: new takes and cached ones, above the libraries' baseline."""
     text = cli.preset_text(name).replace("sample_rate = 48000", f"sample_rate = {rate}")
     p = loads(text)
-    if third:
+    if low_tail:
         p = dataclasses.replace(p, noise=(*p.noise, LOW_TAIL))
     p = stretch(p, "all", ms / p.length_ms, after_ms=0.0)
     decimator(FAMILY[rate])  # loading the shipped coefficients is not part of a render
@@ -143,9 +144,9 @@ def main() -> int:
         f"{'sound':<30s} {'rate':>6s} {'sub-bands':>9s} {'new take':>9s} {'cached':>8s} {'limit':>7s} {'memory':>8s}\n",
     )
     ok = True
-    for label, name, ms, third, limit in CASES:
+    for label, name, ms, low_tail, limit in CASES:
         for rate in RATES:
-            r = fresh(functools.partial(_hit, name, rate, ms, third=third))
+            r = fresh(functools.partial(_hit, name, rate, ms, low_tail=low_tail))
             fine = r.fresh <= limit and r.mib <= MEMORY_MIB
             ok &= fine
             out.write(

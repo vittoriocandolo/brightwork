@@ -220,10 +220,13 @@ def test_layout_steps_and_windows() -> None:
         assert lay.count == 1 or c[-2] < sp.TOP_HZ
         assert lay.count == 1 + math.ceil(2 * max(damping, bloom) * math.log2(20000 / f_ref) - 1e-12)
         top = max(damping, bloom)
-        for row in (lay.compression(damping), lay.stretch(bloom)):
+        for row in (lay.compression(damping, f_ref), lay.stretch(bloom)):
             assert row[0] == 1.0
             assert np.all(np.diff(np.log2(row)) <= 0.5 * (1 + 1e-12))
-        np.testing.assert_allclose(lay.compression(damping), (c / f_ref) ** damping, rtol=1e-13)
+        np.testing.assert_allclose(lay.compression(damping, f_ref), (c / f_ref) ** damping, rtol=1e-13)
+        for start in (f_ref / 4, 3 * f_ref):  # from elsewhere: 1 up to there, then the same law
+            law = np.maximum(c / start, 1.0) ** damping
+            np.testing.assert_allclose(lay.compression(damping, start), law, rtol=1e-13)
         np.testing.assert_allclose(lay.stretch(bloom), (c / f_ref) ** bloom, rtol=1e-13)
         hz = np.geomspace(1 / 8, 20000.0, 50001)
         w = lay.windows(hz)
@@ -235,8 +238,9 @@ def test_layout_steps_and_windows() -> None:
         assert lay.step == pytest.approx(1 / (2 * top))
     assert sp.layout(300.0, 0.0, 0.0).count == 1
     assert sp.layout(300.0, 5e-324, 0.0) == sp.layout(300.0, 0.0, 0.0)  # its next centre lies past every float
-    assert sp.worst_compression(300.0, 1.0, 0.0) == pytest.approx(20000 / 300)
-    assert sp.worst_compression(20000.0, 3.0, 3.0) == 1.0
+    assert sp.worst_compression(300.0, 1.0, 2000.0, 0.0) == pytest.approx(20000 / 2000)
+    assert sp.worst_compression(300.0, 1.0, 2000.0, 1.0) == pytest.approx(20000 / 300)
+    assert sp.worst_compression(20000.0, 3.0, 20000.0, 3.0) == 1.0
 
 
 def test_the_mix_between_centres_stays_near_the_power_law() -> None:
@@ -248,7 +252,7 @@ def test_the_mix_between_centres_stays_near_the_power_law() -> None:
     for f_ref, damping in ((300.0, 1.0), (6000.0, 0.5), (40.0, 3.0)):
         lay = sp.layout(f_ref, damping, 0.0)
         hz = np.geomspace(f_ref, lay.centres[-2], 100_001)
-        w, s = lay.windows(hz), lay.compression(damping)
+        w, s = lay.windows(hz), lay.compression(damping, f_ref)
         for down, (louder, quieter) in bounds.items():
             u = down / 20 * math.log(10) / (hz / f_ref) ** damping  # the shape's time to `down`, in decay times
             excess = 20 * np.log10(np.sum(w * np.exp(-np.outer(s, u)), axis=0)) + down

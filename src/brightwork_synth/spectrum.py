@@ -233,9 +233,10 @@ class Layout:
         """The sub-bands' centre frequencies."""
         return np.asarray(self.f_ref * 2.0 ** (np.arange(self.count) * self.step), dtype=np.float64)
 
-    def compression(self, damping: float) -> Floats:
-        """Return each sub-band's decay compression s_b for this damping."""
-        return np.asarray(2.0 ** (np.arange(self.count) * self.step * damping), dtype=np.float64)
+    def compression(self, damping: float, damping_hz: float) -> Floats:
+        """Return each sub-band's decay compression s_b for this damping: 1 up to damping_hz."""
+        octaves = np.arange(self.count) * self.step + math.log2(self.f_ref / damping_hz)
+        return np.asarray(2.0 ** (np.maximum(octaves, 0.0) * damping), dtype=np.float64)
 
     def stretch(self, bloom: float) -> Floats:
         """Return each sub-band's rise stretch r_b for this bloom."""
@@ -270,9 +271,9 @@ def layout(f_ref: float, damping: float, bloom: float) -> Layout:
     return Layout(f_ref, step, 1 + math.ceil(math.log2(TOP_HZ / f_ref) / step))
 
 
-def worst_compression(f_ref: float, damping: float, bloom: float) -> float:
-    """Return the largest compression or stretch at 20 kHz, which the valid domain bounds."""
-    return float(max(TOP_HZ / f_ref, 1.0) ** max(damping, bloom))
+def worst_compression(f_ref: float, damping: float, damping_hz: float, bloom: float) -> float:
+    """Return the larger of the compression and the stretch at 20 kHz, which the valid domain bounds."""
+    return float(max(max(TOP_HZ / damping_hz, 1.0) ** damping, max(TOP_HZ / f_ref, 1.0) ** bloom))
 
 
 @dataclass(frozen=True)

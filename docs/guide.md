@@ -34,7 +34,7 @@ included. It never writes text holding control characters, which no patch does a
 | `closed` | A closed hi-hat: modes 14 Hz apart over 6–16 kHz and a stick tick, 120 ms | `stretch`, the plates' band, the tick's level |
 | `open` | The open hat: the same plates ringing for 1.3 s, with chatter 0.25 | `choke`, chatter, the damper |
 | `pedal` | The foot chick: plates closing, with a lower chick in 0.9–6 kHz, 70 ms | `stretch`, the bands |
-| `crash` | A crash: modes 18 Hz apart from 400 Hz, its highs decaying faster (damping 0.9) and rising after the strike (bloom 0.4), 4.5 s | damping, bloom, `choke`, the band |
+| `crash` | A crash: a strike at 10–18 kHz over in 25 ms, then modes 18 Hz apart from 400 Hz, their highs swelling (bloom 0.6) and, above 2.1 kHz, decaying sooner (damping 0.55), 4.5 s | damping, bloom, `choke`, the band, the strike's level |
 | `ride` | A ride: a modal tail, a stick ping and a tick, 6 s | the ping's and the tail's levels |
 | `bell` | A ride bell: struck sine partials over modes, 3.5 s | `pitch` to a note, `stretch` |
 | `analog` | A closed hat of six square oscillators through a band, 60 ms | `pitch`, the band, `stretch` |
@@ -45,11 +45,11 @@ included. It never writes text holding control characters, which no patch does a
 | `dead` | A damped hat: plates over 2.5–10 kHz with damping 2, its highs decaying almost at once, 140 ms | damping, lower to undamp it |
 | `wash` | A ride struck with a soft mallet: a 15 ms rise, its highs rising after it (bloom 0.6), 7 s | bloom, the band, `choke` |
 | `house-open` | An open hat: lower (4.5–15 kHz) and longer than `offbeat`, with chatter 0.3, about half a second | `choke` on the next 16th, chatter |
-| `house-ride` | A ride: a ping at 3.5–11 kHz over a short modal tail, 1.2 s | the ping's level, the tail's band |
+| `house-ride` | A ride: a ping at 3.5–11 kHz over a modal tail, 2.4 s | the ping's level, the tail's band |
 | `house-tamb` | A short tambourine stroke: jingles ringing, a short rattle, 220 ms | the rattle's `stretch` and rate |
 | `shaker-16` | A short shaker stroke for sixteenths, 110 ms | `stretch`, the grains' rate |
 | `top` | A closed hat whose plates rattle, 200 ms | the rattle's level and rate |
-| `trance-crash` | A long crash over 0.5–19 kHz, its highs rising after the strike (bloom 0.6), 6 s | bloom, `stretch`, `choke` |
+| `trance-crash` | A long crash over 0.5–19 kHz, its highs rising after the strike (bloom 0.8), 6 s | bloom, `stretch`, `choke` |
 | `trance-ride` | A ride: a modal tail over 0.9–18 kHz and a ping at 4–12 kHz, 3.5 s | the bands, the ping's level |
 | `analog-open` | The six squares of `analog`, open: 450 ms | `pitch`, `stretch`, the band |
 | `analog-cymbal` | The six squares of `analog` as a cymbal, through a wider band, 1.3 s | `pitch`, `stretch`, damping |
@@ -103,8 +103,9 @@ parameters, so you can always keep editing the result by hand. They fail, and sa
     (default 0.2: Hertz's contact law, a slower strike stays longer on the metal and excites less high-frequency
     energy).
 
-  An exponent of 0 turns the contact rule off. `softer` by a then b equals `softer` by a + b up to the decimals it
-  writes.
+  A source's upper band edge cannot fall to its lower one, so the crash, whose strike lies at 10–18 kHz, goes at most
+  25.5 dB softer. An exponent of 0 turns the contact rule off. `softer` by a then b equals `softer` by a + b up to the
+  decimals it writes.
 
 ## Recipes
 
@@ -121,7 +122,7 @@ sound the right way.
 | Half-open it | raise `noise[1].chatter` to 0.6, and give it a damper that falls from 1 at 0 ms to 0 at 700 ms |
 | Close it on a beat | `brightwork choke open.toml 250` |
 | Lengthen or choke a crash | `brightwork stretch crash.toml all 1.5`; `brightwork choke crash.toml 450` |
-| Make a crash's highs decay faster | raise `noise[1].damping` |
+| Make a crash's highs decay faster | raise `noise[1].damping`, or lower `noise[1].damping_hz`, where it starts |
 | Raise the bloom | raise `noise[1].bloom` |
 | A splash | raise the crash's band (`noise[1].band_hz` from 1.2 kHz) and add a damper from 1 at 200 ms to 0 at 1.2 s |
 | A china | a lower band (`[400, 9000]`), `chatter` 0.7 at its 220 Hz, and a damper from 1 at 150 ms to 0 at 1.5 s |
@@ -268,8 +269,8 @@ against the Ballast preset in the table, at 124 bpm for `house`, 126 for `tech-h
 | `closed` | `house` | offbeats, 10 dB under | +5.6 dB |  |
 | `open` | `house` | offbeats, 10 dB under | +5.4 dB |  |
 | `pedal` | `house` | offbeats, 10 dB under | +4.9 dB |  |
-| `crash` | `house` | once per two bars, 6 dB under | +9.3 dB |  |
-| `ride` | `house` | offbeats, 10 dB under | +5.2 dB |  |
+| `crash` | `house` | once per two bars, 6 dB under | +9.2 dB |  |
+| `ride` | `house` | offbeats, 10 dB under | +5.0 dB |  |
 | `bell` | `house` | offbeats, 10 dB under | +3.6 dB |  |
 | `analog` | `house` | offbeats, 10 dB under | +5.3 dB | 0.7 dB short, held at −1 dBFS by its peak |
 | `shaker` | `house` | offbeats, 10 dB under | +5.3 dB |  |
@@ -277,20 +278,20 @@ against the Ballast preset in the table, at 124 bpm for `house`, 126 for `tech-h
 | `offbeat` | `trance` | offbeats, 10 dB under | +4.0 dB |  |
 | `tight` | `tech-house` | offbeats, 10 dB under | +4.8 dB |  |
 | `dead` | `house` | offbeats, 10 dB under | +5.7 dB |  |
-| `wash` | `house` | offbeats, 10 dB under | +5.0 dB |  |
+| `wash` | `house` | offbeats, 10 dB under | +4.4 dB |  |
 | `house-open` | `house` | offbeats, 10 dB under | +5.4 dB |  |
-| `house-ride` | `house` | offbeats, 10 dB under | +5.2 dB |  |
+| `house-ride` | `house` | offbeats, 10 dB under | +5.3 dB |  |
 | `house-tamb` | `house` | offbeats, 10 dB under | +4.9 dB |  |
 | `shaker-16` | `tech-house` | offbeats, 10 dB under | +4.7 dB |  |
 | `top` | `tech-house` | offbeats, 10 dB under | +4.4 dB |  |
 | `trance-crash` | `trance` | once per two bars, 6 dB under | +7.9 dB |  |
-| `trance-ride` | `trance` | offbeats, 10 dB under | +3.8 dB |  |
+| `trance-ride` | `trance` | offbeats, 10 dB under | +3.3 dB |  |
 | `analog-open` | `house` | offbeats, 10 dB under | +5.4 dB |  |
 | `analog-cymbal` | `house` | once per two bars, 6 dB under | +9.3 dB |  |
 | `machine-closed` | `house` | offbeats, 10 dB under | +5.4 dB |  |
 | `machine-open` | `house` | offbeats, 10 dB under | +5.3 dB |  |
 | `half-open` | `house` | offbeats, 10 dB under | +5.4 dB |  |
-| `sizzle` | `house` | offbeats, 10 dB under | +5.3 dB |  |
+| `sizzle` | `house` | offbeats, 10 dB under | +5.2 dB |  |
 | `china` | `house` | once per two bars, 6 dB under | +8.5 dB | 0.8 dB short, held at −1 dBFS by its peak |
 | `splash` | `house` | once per two bars, 6 dB under | +9.1 dB |  |
 

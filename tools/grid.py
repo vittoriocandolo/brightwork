@@ -34,6 +34,7 @@ import numpy as np
 from brightwork_synth import carrier, cli, patch
 from brightwork_synth.reference import CHECK, DEEP, REFERENCE, compare, reference
 from brightwork_synth.render import FAMILY, LIMIT, QUIET, SATURATION, synthesize
+from brightwork_synth.spectrum import MAX_COMPRESSION
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterable, Sequence
@@ -59,6 +60,7 @@ TOP_HZ = 20000.0
 DAMPED = 0.2  # the share of random fixtures that a damper chokes
 RATTLING = 0.3  # the share of random sources that rattle
 STORING = 0.2  # the share of random fixtures that are stored
+MOVED = 0.5  # the share of damped random sources whose damping starts elsewhere than at their lowest content
 FOURFOLD = 0.2  # the share of random fixtures exported at 4× their family's base rate
 
 
@@ -89,12 +91,16 @@ STRUCK = amp((0, 0), (0.02, 1), (0.12, 0.7), (20, 0.12), (60, 0))  # a tone's sh
 
 
 def noise(level: float, band: Sequence[float], spacing: float = 14.0, shape: Knots = PLATES, **fields: float) -> Source:
-    """Write a noise source; `fields` sets damping (0.5 unless set), bloom, chatter, chatter_hz (220 Hz) and rattle."""
+    """Write a noise source; `fields` sets damping (0.5 unless set), bloom, chatter, chatter_hz (220 Hz) and rattle.
+
+    The damping starts at the band's lower edge unless damping_hz is set.
+    """
     source: Source = {
         "level_db": float(level),
         "band_hz": [float(band[0]), float(band[1])],
         "spacing_hz": float(spacing),
         "damping": 0.5,
+        "damping_hz": float(band[0]),
         "bloom": 0.0,
         "chatter": 0.0,
         "chatter_hz": 220.0,
@@ -103,7 +109,7 @@ def noise(level: float, band: Sequence[float], spacing: float = 14.0, shape: Kno
         "amp": copy.deepcopy(shape),
     }
     for key, value in fields.items():
-        if key not in ("damping", "bloom", "chatter", "chatter_hz", "grains_hz", "grain_ms"):
+        if key not in ("damping", "damping_hz", "bloom", "chatter", "chatter_hz", "grains_hz", "grain_ms"):
             msg = f"a noise source has no field {key!r} to set"
             raise TypeError(msg)
         source[key] = float(value)
@@ -118,7 +124,10 @@ def tone(
     levels: Sequence[float] | None = None,
     **fields: object,
 ) -> Source:
-    """Write a tone; `fields` sets wave ("square" unless set), phase ("free"), damping (0.3), bloom and rattle."""
+    """Write a tone; `fields` sets wave ("square" unless set), phase ("free"), damping (0.3), bloom and rattle.
+
+    The damping starts at the band's lower edge, or at the lowest partial when that is higher.
+    """
     source: Source = {
         "level_db": float(level),
         "wave": "square",
@@ -126,6 +135,7 @@ def tone(
         "partials": partials(*zip(hz, levels or [0.0] * len(hz), strict=True)),
         "band_hz": [float(band[0]), float(band[1])],
         "damping": 0.3,
+        "damping_hz": float(max(band[0], *hz[:1])),
         "bloom": 0.0,
         "chatter": 0.0,
         "chatter_hz": 220.0,
@@ -147,7 +157,7 @@ def tone(
 # The documented closed hat at unity output gain.
 BASE = {
     "instrument": "cymbal",
-    "schema": 1,
+    "schema": patch.SCHEMA,
     "seed": 1,
     "take": 1,
     "noise": [noise(-2, (6000, 16000)), noise(-10, (3000, 18000), 0.0, TICK, damping=0.0)],
@@ -240,7 +250,8 @@ def _noise(add: Add) -> None:
 def _damping(add: Add) -> None:
     """Add damping and bloom 0–3 each, from 20 Hz, 300 Hz and 6 kHz, on short and long shapes.
 
-    The valid domain's limit on compression at 20 kHz rejects the rest.
+    The valid domain's limit on compression at 20 kHz rejects the rest. From 300 Hz, the damping also starts below the
+    band, inside it and at its top.
     """
     for f_ref in (20, 300, 6000):
         for damping in (0, 1, 1.6, 2, 3):
@@ -253,6 +264,17 @@ def _damping(add: Add) -> None:
                             noise=[noise(0, (f_ref, 20000), spacing, shape, damping=damping, bloom=bloom)],
                             **{"drive.db": float(drive)},
                         )
+    for start, damping in ((20, 1), (2100, 1), (2100, 3), (20000, 3)):
+        for bloom in (0, 1.2):
+            for sname, shape, spacing in (("short", PLATES, 0.0), ("long", LONG, 16.0)):
+                for drive in (0, 24):
+                    bends = {"damping": damping, "damping_hz": start, "bloom": bloom}
+                    add(
+                        "damping",
+                        f"f300-c{damping}-h{start}-b{bloom:g}-{sname}-d{drive}",
+                        noise=[noise(0, (300, 20000), spacing, shape, **bends)],
+                        **{"drive.db": float(drive)},
+                    )
 
 
 def _chatter(add: Add) -> None:
@@ -457,6 +479,7 @@ def _random(out: list[Fixture]) -> None:
     rattles = np.random.default_rng(2027)  # its own stream, so the fixtures drawn before rattles keep their draws
     stores = np.random.default_rng(2028)  # and storage too
     fours = np.random.default_rng(2029)  # and the 4× rates, drawn after validity so every earlier fixture stays
+    starts = np.random.default_rng(2030)  # and where the damping starts, always valid, for the same reason
     made = 0
     while made < RANDOM_FIXTURES:
         e = random_edits(rng)
@@ -469,6 +492,10 @@ def _random(out: list[Fixture]) -> None:
                 ring = float(10 ** rattles.uniform(0, 2.3))
                 source["grain_ms"] = ring
                 source["grains_hz"] = min(float(10 ** rattles.uniform(1, 3.3)), 1000 * patch.MAX_OVERLAP / ring)
+            if source["damping"] and starts.uniform() < MOVED:
+                top = math.log10(TOP_HZ)
+                lowest = max(math.log10(patch.MIN_HZ), top - 0.999 * math.log10(MAX_COMPRESSION) / source["damping"])
+                source["damping_hz"] = float(10 ** starts.uniform(lowest, top))
         if valid(e):
             if fours.uniform() < FOURFOLD:
                 four = {**e, "output.sample_rate": 4 * FAMILY[int(e["output.sample_rate"])]}

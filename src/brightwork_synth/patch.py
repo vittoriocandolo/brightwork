@@ -37,7 +37,7 @@ type Knots = tuple[tuple[float, float], ...]  # a curve's (ms, value) knots
 type Row = tuple[str, str, str]  # a canonical line's key, value and comment
 
 INSTRUMENT = "cymbal"
-SCHEMA = 1
+SCHEMA = 2  # schema 1 lacks damping_hz, which _damped_from fills so that its patches render as they always did
 SAMPLE_RATES = (44100, 48000, 88200, 96000, 176400, 192000)
 FORMATS = ("float32", "pcm24", "pcm16")
 WAVES = ("sine", "square")
@@ -56,6 +56,7 @@ MAX_TONES = 2
 MAX_PARTIALS = 16
 MAX_KNOTS = 32
 MAX_SPACING = 200.0
+MIN_HZ = 20.0  # the lowest frequency of a band's edge, a partial or a damping
 MIN_SPACING_MS = Decimal("0.01")  # 10 µs, compared on the decimal values as written
 PAIR = 2  # a knot, a partial and a band are two numbers each
 
@@ -272,8 +273,9 @@ def _spec(form: Form, check: Check, note: str = "") -> dict[str, Spec]:
 _LEVEL = _spec(_NUMBER, _range(-90.0, 24.0, silence=True))
 _BAND = _spec(_BAND_FORM, _edges)
 _SHAPE = _spec(Pairs(("ms", "gain")), _shape, "shape: 0 at both ends, peak exactly 1")
-_DAMPING = _spec(_NUMBER, _range(0.0, 3.0), note="content at f decays (f / f_ref)^damping times faster")
-_BLOOM = _spec(_NUMBER, _range(0.0, 3.0), note="and rises (f / f_ref)^bloom times slower")
+_DAMPING = _spec(_NUMBER, _range(0.0, 3.0), note="content at f decays (f / damping_hz)^damping times faster")
+_DAMPING_HZ = _spec(_NUMBER, _range(MIN_HZ, TOP_HZ), note="above this frequency; up to it, as the shape says")
+_BLOOM = _spec(_NUMBER, _range(0.0, 3.0), note="content at f rises (f / f_ref)^bloom times slower")
 _CHATTER = _spec(_NUMBER, _range(0.0, 1.0), note="0 … 1: gated at chatter_hz, as plates that slap")
 _CHATTER_HZ = _spec(_NUMBER, _range(10.0, 4000.0))
 _GRAINS = _spec(_NUMBER, _grains, note="collisions per second at the shape's peak, a rattle; 0 = none")
@@ -299,6 +301,7 @@ class Noise:
         metadata=_spec(_NUMBER, _spacing, note="mean distance between modes; 0 = continuous noise"),
     )
     damping: float = field(metadata=_DAMPING)
+    damping_hz: float = field(metadata=_DAMPING_HZ)
     bloom: float = field(metadata=_BLOOM)
     chatter: float = field(metadata=_CHATTER)
     chatter_hz: float = field(metadata=_CHATTER_HZ)
@@ -308,7 +311,7 @@ class Noise:
 
     @property
     def f_ref(self) -> float:
-        """The band's lower edge, from which damping and bloom count (docs/design.md: Damping and bloom)."""
+        """The band's lower edge, from which bloom counts (docs/design.md: Damping and bloom)."""
         return self.band_hz[0]
 
 
@@ -324,6 +327,7 @@ class Tone:
     )
     band_hz: tuple[float, float] = field(metadata=_BAND)
     damping: float = field(metadata=_DAMPING)
+    damping_hz: float = field(metadata=_DAMPING_HZ)
     bloom: float = field(metadata=_BLOOM)
     chatter: float = field(metadata=_CHATTER)
     chatter_hz: float = field(metadata=_CHATTER_HZ)
@@ -438,7 +442,7 @@ def sub_band_ends(source: Noise | Tone) -> list[float]:
     """Where each of a source's sub-bands ends, in ms: t₀ + r_b(t_pk − t₀) + (t_end − t_pk)/s_b."""
     lay = layout(source.f_ref, source.damping, source.bloom)
     t0, tpk, tend = source.amp[0][0], peak_ms(source.amp), source.amp[-1][0]
-    r, s = lay.stretch(source.bloom), lay.compression(source.damping)
+    r, s = lay.stretch(source.bloom), lay.compression(source.damping, source.damping_hz)
     return [float(t0 + rb * (tpk - t0) + (tend - tpk) / sb) for rb, sb in zip(r, s, strict=True)]
 
 
@@ -543,8 +547,8 @@ class _Problems(list[str]):
         if not isinstance(band, tuple) or len(band) != PAIR:
             self.add(path, "expected [low, high] in Hz")
             return None
-        lo = self.number(f"{path}[1]", band[0], 20.0, TOP_HZ)
-        hi = self.number(f"{path}[2]", band[1], 20.0, TOP_HZ)
+        lo = self.number(f"{path}[1]", band[0], MIN_HZ, TOP_HZ)
+        hi = self.number(f"{path}[2]", band[1], MIN_HZ, TOP_HZ)
         if lo is not None and hi is not None and not lo < hi:
             self.add(path, f"the low edge {lo:g} Hz must be below the high edge {hi:g} Hz")
             return None
@@ -623,18 +627,18 @@ def _check(section: Section, path: str, problems: _Problems) -> dict[str, Any]:
 def _validate_source(s: Noise | Tone, path: str, problems: _Problems) -> None:
     """Check a source's fields, then the sub-bands its damping and bloom imply, from its reference frequency."""
     checked = _check(s, path, problems)
-    band, damping, bloom = checked["band_hz"], checked["damping"], checked["bloom"]
+    band, damping, damping_hz, bloom = (checked[name] for name in ("band_hz", "damping", "damping_hz", "bloom"))
     f_ref = None if band is None else band[0]
     if isinstance(s, Tone):
         f_ref = None if f_ref is None or checked["partials"] is None else max(f_ref, checked["partials"])
-    if f_ref is None or damping is None or bloom is None:
+    if f_ref is None or damping is None or damping_hz is None or bloom is None:
         return
-    worst = worst_compression(f_ref, damping, bloom)
+    worst = worst_compression(f_ref, damping, damping_hz, bloom)
     if worst > MAX_COMPRESSION:
         problems.add(
             path,
-            f"damping {damping:g} and bloom {bloom:g} compress or stretch the content at 20 kHz {worst:.4g} times "
-            f"relative to {f_ref:g} Hz; at most {MAX_COMPRESSION:g}",
+            f"damping {damping:g} from {damping_hz:g} Hz and bloom {bloom:g} from {f_ref:g} Hz compress or stretch the "
+            f"content at 20 kHz {worst:.4g} times; at most {MAX_COMPRESSION:g}",
         )
         return
     if checked["amp"] is not None:
@@ -651,7 +655,7 @@ def _validate_partials(partials: object, path: str, problems: _Problems) -> floa
     if not 1 <= len(partials) <= MAX_PARTIALS:
         problems.add(path, f"needs 1 to {MAX_PARTIALS} partials, found {len(partials)}")
         return None
-    hz = [problems.number(f"{path}[{i}].hz", f, 20.0, TOP_HZ) for i, (f, _) in enumerate(partials, 1)]
+    hz = [problems.number(f"{path}[{i}].hz", f, MIN_HZ, TOP_HZ) for i, (f, _) in enumerate(partials, 1)]
     levels = [problems.number(f"{path}[{i}].level_db", v, -60.0, 0.0) for i, (_, v) in enumerate(partials, 1)]
     if None in hz:
         return None
@@ -763,18 +767,24 @@ def _read[S: (Noise, Tone, Storage, Damper, Drive, Output)](
     return None if unread else section(**values)
 
 
-def _noise(problems: _Problems, path: str, table: object) -> Noise | None:
-    """Build a noise source from its table."""
-    return _read(problems, path, table, Noise)
+def _damped_from(table: dict[str, Any]) -> object:
+    """Return where a schema 1 source's damping starts: the higher of its band's lower edge and its lowest partial.
+
+    What these hold is checked with their own fields: where it is no frequency, any valid one stands in for it, so that
+    the problem is reported once.
+    """
+    try:
+        lowest = max([table["band_hz"][0], *(partial["hz"] for partial in table.get("partials", [])[:1])])
+    except (KeyError, IndexError, TypeError):
+        return TOP_HZ
+    return lowest if type(lowest) in {int, float} and MIN_HZ <= lowest <= TOP_HZ else TOP_HZ
 
 
-def _tone(problems: _Problems, path: str, table: object) -> Tone | None:
-    """Build a tone from its table."""
-    return _read(problems, path, table, Tone)
+def _header(data: dict[str, Any]) -> int:
+    """Check the instrument and the schema, which come first, and return the schema.
 
-
-def _header(data: dict[str, Any]) -> None:
-    """Check the instrument and the schema, which come first: another instrument or schema may share nothing else."""
+    Another instrument or a newer schema may share nothing else with this one.
+    """
     instrument = data.get("instrument")
     if instrument is None:
         raise PatchError([f'instrument: missing; a cymbal patch starts with instrument = "{INSTRUMENT}"'])
@@ -785,22 +795,29 @@ def _header(data: dict[str, Any]) -> None:
         raise PatchError(["schema: missing"])
     if isinstance(schema, bool) or not isinstance(schema, int):
         raise PatchError([f"schema: expected an integer, found {_kind(schema)}"])
-    if schema != SCHEMA:
-        raise PatchError([f"schema: unsupported version {schema}; this renderer reads schema {SCHEMA}"])
+    if not 1 <= schema <= SCHEMA:
+        raise PatchError([f"schema: unsupported version {schema}; this renderer reads schemas 1 and {SCHEMA}"])
+    return schema
 
 
 def _sources[S: (Noise, Tone)](
     problems: _Problems,
     data: dict[str, Any],
-    name: str,
-    build: Callable[[_Problems, str, object], S | None],
+    section: type[S],
+    schema: int,
 ) -> tuple[S, ...] | None:
     """Build the sources of one kind, [[noise]] or [[tone]]; None after reporting what is wrong."""
+    name = section.__name__.lower()
     tables = data.get(name, [])
     if not isinstance(tables, list) or not all(isinstance(t, dict) for t in tables):
         problems.add(name, f"expected an array of tables ([[{name}]]), found {_kind(tables)}")
         return None
-    built = [build(problems, f"{name}[{j}]", t) for j, t in enumerate(tables, 1)]
+    if schema == 1:
+        for j, t in enumerate(tables, 1):
+            if "damping_hz" in t:
+                problems.add(f"{name}[{j}].damping_hz", "unknown field in schema 1")
+        tables = [{**t, "damping_hz": _damped_from(t)} for t in tables]
+    built = [_read(problems, f"{name}[{j}]", t, section) for j, t in enumerate(tables, 1)]
     return None if any(b is None for b in built) else tuple(b for b in built if b is not None)
 
 
@@ -814,11 +831,11 @@ def from_dict(data: object) -> Patch:
     """Build a patch from parsed TOML, reporting every problem at once."""
     if not isinstance(data, dict):
         raise PatchError(["expected a table"])
-    _header(data)
+    schema = _header(data)
     problems = _Problems()
     _keys(problems, "", data, _TOP, _OPTIONAL)
-    noise = _sources(problems, data, "noise", _noise)
-    tone = _sources(problems, data, "tone", _tone)
+    noise = _sources(problems, data, Noise, schema)
+    tone = _sources(problems, data, Tone, schema)
     storage, damper = _part(problems, data, Storage), _part(problems, data, Damper)
     drive, output = _part(problems, data, Drive), _part(problems, data, Output)
     if noise is None or tone is None or storage is None or damper is None or drive is None or output is None:
@@ -996,7 +1013,7 @@ def pitch_ratio(p: Patch, text: str) -> float:
 
 
 def pitch(p: Patch, text: str) -> Patch:
-    """Multiply every frequency by one ratio: band edges, spacings, partials and chatter rates (docs/patch.md).
+    """Multiply every frequency by one ratio: bands, dampings, spacings, partials and chatter rates (docs/patch.md).
 
     Each mode keeps its place in its cell and its excitation, so the same cymbal is resized; times are unchanged.
     Frequencies are written to 1 mHz. The result is validated, so the command fails rather than clamping.
@@ -1011,6 +1028,7 @@ def pitch(p: Patch, text: str) -> Patch:
             s,
             band_hz=(scale(s.band_hz[0]), scale(s.band_hz[1])),
             spacing_hz=scale(s.spacing_hz),
+            damping_hz=scale(s.damping_hz),
             chatter_hz=scale(s.chatter_hz),
         )
         for s in p.noise
@@ -1020,6 +1038,7 @@ def pitch(p: Patch, text: str) -> Patch:
             s,
             partials=tuple((scale(f), v) for f, v in s.partials),
             band_hz=(scale(s.band_hz[0]), scale(s.band_hz[1])),
+            damping_hz=scale(s.damping_hz),
             chatter_hz=scale(s.chatter_hz),
         )
         for s in p.tone

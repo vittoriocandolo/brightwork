@@ -69,7 +69,7 @@ FAMILY = {44100: 44100, 88200: 44100, 176400: 44100, 48000: 48000, 96000: 48000,
 #     SATURATION · exp(−π² / q) · P  +  the kink bound
 # where q is the knee slew and P the output peak. A render is inside when that is at most LIMIT · P, or FLOOR when it is
 # near-silent. SATURATION is the smallest value that covers every converged fixture of the adversarial grid at K = 32
-# with 6 dB of margin, 0.756, rounded up; the same form would need 0.948 at 16×, so it belongs to this K.
+# with 6 dB of margin, 0.756, rounded up; the same form would need 0.849 at 16×, so it belongs to this K.
 SATURATION = 0.76
 LIMIT = 1e-5  # −100 dB of the peak
 FLOOR = 1e-7  # the absolute bound for near-silent renders
