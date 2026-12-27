@@ -458,7 +458,7 @@ def gallery(measured: Sequence[Measured]) -> str:
         "",
         "<!-- Written by docs/build.py from the shipped presets; edit those, then run it. -->",
         "",
-        "Every preset is a complete starting patch: `brightwork init NAME > NAME.toml`. They are matched in",
+        "Every preset is a complete starting patch: `brightwork init NAME -o NAME.toml`. They are matched in",
         "loudness and share one output setting, so any of them combine into one kit. Each sound below is the",
         "preset as it ships, seed 1, take 1, as `brightwork render` writes it. [The user guide](guide.md) says what to",
         "try on each.",
