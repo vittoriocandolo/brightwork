@@ -13,7 +13,7 @@ from hatchling.metadata.plugin.interface import MetadataHookInterface
 
 
 class ReadmeHook(MetadataHookInterface):
-    """Fill the dynamic readme: README.md, its links pointing into the repository at tag v<version>."""
+    """Fill the dynamic readme: README.md, with its links pointing at the repository at tag v<version>."""
 
     @override
     def update(self, metadata: dict[str, Any]) -> None:

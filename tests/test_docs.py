@@ -6,7 +6,9 @@
 import re
 import runpy
 import shlex
+import tomllib
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -14,11 +16,18 @@ from brightwork_synth import cli, wav
 from brightwork_synth.patch import loads
 from brightwork_synth.render import render
 from docs import build
+from hatch_build import ReadmeHook
 from tools import balance, readme
 
 ROOT = Path(__file__).resolve().parent.parent
 PAGES = sorted([*ROOT.glob("*.md"), *(ROOT / "docs").glob("*.md")])
 LINK = re.compile(r"\]\(([^)\s]+)\)")  # the target of a Markdown link or image
+
+
+@pytest.fixture
+def read_pyproject() -> dict[str, Any]:
+    """Return the project's pyproject.toml, parsed."""
+    return tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
 
 
 def prose(page: Path) -> str:
@@ -100,18 +109,35 @@ def test_the_readme_names_every_preset() -> None:
         assert f"(docs/audio/{name}.wav)" in text, name
 
 
-def test_the_readme_on_pypi_links_into_the_repository_at_the_release() -> None:
-    """Point the README's relative links at the repository at the tag, pages as pages, files as themselves."""
-    text = "See [the guide](docs/guide.md), ![a figure](docs/figures/flow.svg) and [a sound](docs/audio/open.wav)."
-    text += " Leave [the web](https://example.org/x.md) and [this page](#install) alone."
-    out = readme.absolute(text, "https://github.com/someone/brightwork/", "v1.2.3")
-    assert "[the guide](https://github.com/someone/brightwork/blob/v1.2.3/docs/guide.md)" in out
-    assert "![a figure](https://github.com/someone/brightwork/raw/v1.2.3/docs/figures/flow.svg)" in out
-    assert "[a sound](https://github.com/someone/brightwork/raw/v1.2.3/docs/audio/open.wav)" in out
-    assert "[the web](https://example.org/x.md)" in out
-    assert "[this page](#install)" in out
-    readme_text = (ROOT / "README.md").read_text(encoding="utf-8")
-    assert "](docs/" not in readme.absolute(readme_text, "https://github.com/someone/brightwork", "v0")
+def test_the_readme_on_pypi_links_into_the_repository_at_the_release(read_pyproject: dict[str, Any]) -> None:
+    """Fill the package's readme as the build does, and find its links absolute, at the tag, each to a file there is."""
+    project = read_pyproject["project"]
+    metadata: dict[str, Any] = {"urls": project["urls"], "version": project["version"]}
+    ReadmeHook(str(ROOT), {}).update(metadata)
+    assert metadata["readme"]["content-type"] == "text/markdown"
+    repository, tag = project["urls"]["Repository"], f"v{project['version']}"
+    page = f"{repository}/blob/{tag}/"
+    raw = f"{repository.replace('https://github.com/', 'https://raw.githubusercontent.com/')}/{tag}/"
+    found = LINK.findall(metadata["readme"]["text"])
+    assert all(t.startswith(("https://", "#")) for t in found)
+    pages = [t.removeprefix(page).partition("#")[0] for t in found if t.startswith(page)]
+    media = [t.removeprefix(raw) for t in found if t.startswith(raw)]
+    assert "docs/guide.md" in pages
+    assert any(t.startswith("docs/figures/") for t in media)
+    assert not [t for t in pages + media if not (ROOT / t).exists()]
+    assert not [t for t in pages if t.endswith(readme.MEDIA)]
+    assert all(url.startswith(repository) for url in project["urls"].values())
+
+
+def test_a_readmes_web_links_and_anchors_stay_as_they_are() -> None:
+    """Point pages at the repository and media at the raw files, and leave web addresses and anchors alone."""
+    text = "[guide](docs/guide.md) ![fig](docs/figures/a.svg) [a sound](docs/audio/a.wav)"
+    alone = "[the web](https://example.org/x.md) [here](#install) <mailto:someone@example.org>"
+    assert readme.absolute(f"{text} {alone}", "https://github.com/someone/drum", "v1.2.3") == (
+        "[guide](https://github.com/someone/drum/blob/v1.2.3/docs/guide.md) "
+        "![fig](https://raw.githubusercontent.com/someone/drum/v1.2.3/docs/figures/a.svg) "
+        f"[a sound](https://raw.githubusercontent.com/someone/drum/v1.2.3/docs/audio/a.wav) {alone}"
+    )
 
 
 def test_the_guides_python_runs(

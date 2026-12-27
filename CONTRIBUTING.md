@@ -85,8 +85,8 @@ it drives liquidsfz with.
 The figures in `docs/figures`, the sounds in `docs/audio` and the gallery `docs/presets.md` are generated from the code:
 
 ```
-uv run python docs/build.py          # write them
-uv run python docs/build.py --check  # list what is out of date, and fail if any is
+uv run python -m docs.build          # write them
+uv run python -m docs.build --check  # list what is out of date, and fail if any is
 ```
 
 CI runs the check. Commit them with the change that alters them, and keep the documentation in `docs/` and the README

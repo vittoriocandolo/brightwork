@@ -5,6 +5,7 @@
 
 import dataclasses
 import io
+import re
 import runpy
 import sys
 from pathlib import Path
@@ -208,8 +209,11 @@ def test_render_refuses_overs_unless_allowed(capsys: pytest.CaptureFixture[str],
     code, _, err = run(capsys, "render", patch, "--out", out)
     assert code == REFUSED
     assert not out.exists()
-    assert "not written" in err
-    assert "Lower output.db by at least" in err
+    assert re.fullmatch(
+        r"not written: the peak is \+\d+\.\d\d dBFS; lower output\.db by at least \d+\.\d\d dB, "
+        r"or pass --allow-over to write a float file with overs\n",
+        err,
+    )
     code, _, _ = run(capsys, "render", patch, "--out", out, "--allow-over")
     assert code == 0
     assert np.max(np.abs(wav.read(out).samples)) > 1.0
@@ -237,8 +241,11 @@ def test_render_writes_pcm(capsys: pytest.CaptureFixture[str], tmp_path: Path) -
     )
     code, _, err = run(capsys, "render", loud, "--out", tmp_path / "loud.wav")
     assert code == REFUSED
-    assert "not written" in err
-    assert "ceiling" in err
+    assert re.fullmatch(
+        r"not written: the peak is \+\d+\.\d{4} dBFS, above pcm24's ceiling of -\d+\.\d{4} dBFS, "
+        r"which keeps 2 LSB for dither; lower output\.db by at least \d+\.\d{4} dB\n",
+        err,
+    )
     assert not (tmp_path / "loud.wav").exists()
 
 
@@ -485,6 +492,15 @@ def test_an_interrupt_or_a_closed_reader_ends_quietly(
     monkeypatch.setattr(sys, "stderr", stderr)
     assert cli.main(["init", "closed"]) == 0
     assert stderr.closed
+
+
+def test_what_is_printed_is_utf_8_on_every_console(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Print a patch as UTF-8 with plain newlines, on the code page and CRLF of a Windows redirect."""
+    printed = io.BytesIO()
+    monkeypatch.setattr(sys, "stdout", io.TextIOWrapper(printed, encoding="cp1252", newline="\r\n"))
+    assert cli.main(["init", "closed"]) == 0
+    sys.stdout.flush()
+    assert printed.getvalue() == dumps(loads(cli.preset_text("closed"))).encode("utf-8")
 
 
 def test_python_dash_m_runs_the_command_line(

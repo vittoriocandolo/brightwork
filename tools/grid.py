@@ -658,7 +658,7 @@ def run_one(job: tuple[str, str, Edits, int, bool]) -> Row:
 def _write(out: Path, rows: Iterable[dict[str, str]]) -> None:
     """Write rows to a fresh CSV."""
     with out.open("w", newline="", encoding="utf-8") as f:
-        w = csv.DictWriter(f, FIELDS)
+        w = csv.DictWriter(f, FIELDS, lineterminator="\n")
         w.writeheader()
         w.writerows(rows)
 
@@ -692,7 +692,7 @@ def run(args: argparse.Namespace) -> None:
         out.open("a", newline="", encoding="utf-8") as f,
         ProcessPoolExecutor(args.workers, initializer=carrier.share_cores, initargs=(args.workers,)) as pool,
     ):
-        w = csv.DictWriter(f, FIELDS)
+        w = csv.DictWriter(f, FIELDS, lineterminator="\n")
         if fresh:
             w.writeheader()
         for i, row in enumerate(pool.map(run_one, jobs, chunksize=1)):

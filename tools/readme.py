@@ -1,29 +1,29 @@
 # Copyright (C) 2026 Vittorio Candolo
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-"""The README as PyPI shows it: its relative links made absolute, into the repository at a release's tag.
+"""Make the README's relative links absolute, for PyPI, which shows the README without the repository around it.
 
-PyPI renders the README alone, so a link to docs/guide.md or an image of docs/figures/presets.svg would lead nowhere.
-Pages link to the repository's page for them, and images and sounds to the file itself.
+Pages and files point at the repository's page for them, figures and sounds at their raw files, all at one ref, the tag
+of the version being built, so the README on PyPI shows the documentation of that very release.
 """
 
 from __future__ import annotations
 
 import re
 
-LINK = re.compile(r"(!?)\[([^\]]*)\]\(([^)\s]+)\)")
-FILES = (".svg", ".png", ".wav")  # served as themselves, not as a page about them
+LINK = re.compile(r"(\]\()([^)\s]+)\)")  # the target of a Markdown link or image
+MEDIA = (".svg", ".png", ".wav")  # shown or played from the raw file, not from the repository's page
 
 
 def absolute(text: str, repository: str, ref: str) -> str:
-    """Return the text with every relative link pointing into `repository` at `ref`; others stay as they are."""
-    base = repository.rstrip("/")
+    """Point every relative link and image of README text at a GitHub repository, at `ref`."""
+    raw = repository.replace("https://github.com/", "https://raw.githubusercontent.com/", 1)
 
-    def rewrite(m: re.Match[str]) -> str:
-        bang, label, target = m.groups()
-        if re.match(r"[a-z]+:", target) or target.startswith("#"):
-            return m.group(0)
-        kind = "raw" if bang or target.lower().endswith(FILES) else "blob"
-        return f"{bang}[{label}]({base}/{kind}/{ref}/{target})"
+    def target(match: re.Match[str]) -> str:
+        path = match[2]
+        if re.match(r"[a-z]+:|#", path):  # a web address, or an anchor on the same page
+            return match[0]
+        base = f"{raw}/{ref}" if path.endswith(MEDIA) else f"{repository}/blob/{ref}"
+        return f"{match[1]}{base}/{path})"
 
-    return LINK.sub(rewrite, text)
+    return LINK.sub(target, text)

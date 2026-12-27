@@ -218,7 +218,7 @@ def run(args: argparse.Namespace) -> None:
         if len(kept) < len(rows):
             say(f"dropping {len(rows) - len(kept)} rows whose fixtures changed")
             with out.open("w", newline="", encoding="utf-8") as f:
-                w = csv.DictWriter(f, FIELDS)
+                w = csv.DictWriter(f, FIELDS, lineterminator="\n")
                 w.writeheader()
                 w.writerows(kept)
         done = {(r["family"], r["name"]) for r in kept}
@@ -230,7 +230,7 @@ def run(args: argparse.Namespace) -> None:
         out.open("a", newline="", encoding="utf-8") as f,
         ProcessPoolExecutor(args.workers, initializer=carrier.share_cores, initargs=(args.workers,)) as pool,
     ):
-        w = csv.DictWriter(f, FIELDS)
+        w = csv.DictWriter(f, FIELDS, lineterminator="\n")
         if fresh:
             w.writeheader()
         for i, row in enumerate(pool.map(run_one, jobs, chunksize=1)):
