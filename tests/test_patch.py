@@ -394,7 +394,7 @@ def test_tones() -> None:
 
 def schema_1(d: dict[str, Any]) -> dict[str, Any]:
     """Return a patch's data as schema 1 wrote it, without where the damping starts."""
-    old = copy.deepcopy(dict(d, schema=1))
+    old: dict[str, Any] = copy.deepcopy(dict(d, schema=1))
     for source in (*old.get("noise", []), *old.get("tone", [])):
         del source["damping_hz"]
     return old
