@@ -301,3 +301,15 @@ The parser refuses, listing every problem with its path:
 The editing commands write a complete, canonical patch: every field, in a fixed order, with the standard comments.
 Comments of your own are not kept. Paths count from 1 in parser messages, the report and the commands alike:
 `noise[1].amp[3].ms`, `tone[1].partials[2].hz`.
+
+## Versions
+
+A patch states its schema, so a later renderer can read it as it was meant, and a renderer refuses a schema it does not
+know rather than guess.
+
+- **Schema 2**, the current one, adds `damping_hz` to every source.
+- **Schema 1** has no `damping_hz`.
+
+Brightwork still reads schema 1 and renders it exactly as it always sounded: its damping starts at the lower edge of the
+source's band, or at a tone's lowest partial when that is higher. The editing commands write it back as schema 2 with
+that frequency, which sounds the same.

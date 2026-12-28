@@ -35,7 +35,7 @@ The first public release. The presets' voicing may change in later versions, and
   `bell`, `analog-cymbal`, `sizzle`, `china` and `splash`; the tops `shaker` and `tambourine`; and `house-open`,
   `house-ride`, `house-tamb`, `tight`, `top`, `shaker-16`, `offbeat`, `trance-ride`, `trance-crash`, `dead` and `wash`.
 - Patches in TOML, read as UTF-8 or UTF-16, with every field required, every problem reported with its field path, and a
-  canonical form.
+  canonical form. Schema 2 is current; patches of schema 1 still read and render exactly as they always sounded.
 - Editing commands that write a complete patch, to standard output or with `-o` to a file: `pitch` by semitones or to a
   note, `stretch` of chosen curves, `choke` with a 60 dB release, and `softer`, the same cymbal struck softer.
 - Exports at 44.1, 48, 88.2, 96, 176.4 and 192 kHz, as float32 or as 24- or 16-bit PCM with seeded TPDF dither, at a
