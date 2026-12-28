@@ -21,7 +21,19 @@ from typing import TYPE_CHECKING
 from . import __version__, wav
 from .audition import Settings, audition
 from .pack import Options, pack
-from .patch import DEFAULT_RELEASE_MS, Patch, PatchError, choke, dumps, load, loads, pitch, softer, stretch
+from .patch import (
+    DEFAULT_CONTACT,
+    DEFAULT_RELEASE_MS,
+    Patch,
+    PatchError,
+    choke,
+    dumps,
+    load,
+    loads,
+    pitch,
+    softer,
+    stretch,
+)
 from .reference import verify
 from .render import FORMATS, RenderError, db, export, render_takes
 
@@ -331,7 +343,13 @@ def _group(text: str) -> tuple[int, tuple[str, ...]]:
 
 def _release(p: argparse.ArgumentParser, what: str) -> None:
     """Add a --release option: a choke's fade, or its fall."""
-    p.add_argument("--release", type=_finite, default=DEFAULT_RELEASE_MS, metavar="MS", help=f"{what} (default 40)")
+    p.add_argument(
+        "--release",
+        type=_finite,
+        default=DEFAULT_RELEASE_MS,
+        metavar="MS",
+        help=f"{what} (default {DEFAULT_RELEASE_MS:g})",
+    )
 
 
 def _output() -> argparse.ArgumentParser:
@@ -402,7 +420,12 @@ def _edit_commands(sub: argparse._SubParsersAction[argparse.ArgumentParser]) -> 
     p = sub.add_parser("softer", parents=[_output()], help="write the same cymbal struck DB softer")
     p.add_argument("patch")
     p.add_argument("db", type=_finite, metavar="DB")
-    p.add_argument("--contact", type=_finite, default=0.2, help="the contact exponent (default 0.2; 0 turns it off)")
+    p.add_argument(
+        "--contact",
+        type=_finite,
+        default=DEFAULT_CONTACT,
+        help=f"the contact exponent (default {DEFAULT_CONTACT:g}; 0 turns it off)",
+    )
     p.set_defaults(run=cmd_softer)
 
 
