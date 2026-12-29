@@ -158,6 +158,18 @@ class Curve:
         y[cut[-1] :] = self.v[-1]
         return y
 
+    def cubic(self, start: float, end: float) -> tuple[float, float, float, float] | None:
+        """Return the curve from start to end as c₀ + c₁u + c₂u² + c₃u³, u from 0 to 1, or None if a knot lies between.
+
+        It is None outside the knots too, where the curve holds its end values.
+        """
+        i = int(np.searchsorted(self.t, start, side="right")) - 1
+        if not 0 <= i < self.t.size - 1 or end > self.t[i + 1]:
+            return None
+        width = end - start
+        value, first, second = (float(f(start)) for f in (self, self.derivative, self.second))
+        return value, first * width, second * width**2 / 2, float(self._third[i]) * width**3 / 6
+
     # The knots' discontinuities.
 
     def jumps(self) -> tuple[Floats, Floats]:

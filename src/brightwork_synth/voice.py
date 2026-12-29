@@ -43,6 +43,7 @@ type Span = tuple[int, int]  # internal samples a ≤ n < b
 type Row = tuple[str, int, float, float]  # a knot's path, its time's index, Δx″ and Δx‴
 
 TWO_PI = 2 * math.pi
+CUBIC_TERMS = 4  # a cubic's coefficients: with more sub-bands than this, summing them first takes less work
 END_ROUNDING_S = 1e-12  # how far apart two roundings of the sound's end may lie
 
 
@@ -327,9 +328,17 @@ class _Blocks:
         n0, n1 = max(self.span[0], b0), min(self.span[1], b0 + carrier.BLOCK)
         t = np.arange(n0, n1) / self.rate
         acc = np.zeros(n1 - n0)
-        for sb, tab, (first, last) in zip(s.subbands, self.tables, self.spans, strict=True):
+        # Decided on the whole block, not on what of it is rendered, so that a sample never depends on the length.
+        start, end = b0 / self.rate, (b0 + carrier.BLOCK) / self.rate
+        smooth = {i: terms for i, sb in enumerate(s.subbands) if (terms := sb.env.cubic(start, end)) is not None}
+        if len(smooth) <= CUBIC_TERMS:
+            smooth = {}
+        if smooth:
+            c = carrier.cubics([self.tables[i] for i in smooth], list(smooth.values()), self.ip, b0)
+            acc += c[n0 - b0 : n1 - b0]
+        for i, (sb, tab, (first, last)) in enumerate(zip(s.subbands, self.tables, self.spans, strict=True)):
             a, b = max(first, n0), min(last, n1)
-            if a < b:
+            if a < b and i not in smooth:
                 c = carrier.block(tab, self.ip, b0)
                 acc[a - n0 : b - n0] += sb.env.on(t[a - n0 : b - n0]) * c[a - b0 : b - b0]
         factor = s.gain * gate(s, n0, n1, self.rate)

@@ -200,6 +200,19 @@ def test_blocks_threads_and_longer_renders_never_change_samples() -> None:
         assert np.array_equal(short, whole[: count // 3])
 
 
+def test_sub_bands_summed_before_interpolating_sound_as_one_by_one(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Find a source of many sub-bands the same to rounding whether or not its smooth ones are summed first."""
+    long = amp((0, 0), (1, 1), (1500, 0.3), (4000, 0))
+    p = make(
+        **{"noise[1].band_hz": [300.0, 16000.0], "noise[1].damping": 1.0, "noise[1].bloom": 1.0, "noise[1].amp": long}
+    )
+    together = internal_x(p)
+    monkeypatch.setattr(voice, "CUBIC_TERMS", math.inf)
+    alone = internal_x(p)
+    assert np.any(together != alone)  # some are summed first
+    np.testing.assert_allclose(together, alone, rtol=0, atol=1e-12)
+
+
 def test_every_hit_starts_at_exactly_zero() -> None:
     """Start every hit at exactly zero, driven or not."""
     for edits in ({}, {"drive.db": 30.0}, {"noise[2].amp": amp((0, 0), (0.02, 1), (5, 0))}):

@@ -13,6 +13,9 @@ The interpolation is one matrix product per block: a sliding window of the table
 a fixed size and are aligned to n = 0, every block is computed at full size, and each product runs on one thread, so
 every sample is computed the same way at any render length and any split of the work.
 
+Where the envelopes of many sub-bands are cubics over a whole block, their tables are summed for each power of time
+first, so that four sums are interpolated however many sub-bands there are.
+
 Values and slopes at arbitrary times, which the kink bound needs at knots, come from the same windowed sinc evaluated as
 a continuous function.
 
@@ -187,11 +190,34 @@ def interpolator(base: int, up: int) -> Interpolator:
 
 def block(tab: Floats, ip: Interpolator, n0: int, count: int = BLOCK) -> Floats:
     """Return internal samples n0 … n0 + count − 1 of the carrier of table `tab`; n0 and count are multiples of up."""
-    up, q = ip.up, ip.q
-    j0, rows = n0 // up, count // up
-    idx = np.arange(j0 - q - 1, j0 + rows + q + 1) % tab.size
-    windows = np.ascontiguousarray(np.lib.stride_tricks.sliding_window_view(tab[idx], ip.window)[:rows])
+    return _interpolated(tab[_reach(tab, ip, n0, count)], ip)
+
+
+def _reach(tab: Floats, ip: Interpolator, n0: int, count: int) -> NDArray[np.int64]:
+    """Return the indices of the table samples that internal samples n0 … n0 + count − 1 depend on."""
+    j0, rows = n0 // ip.up, count // ip.up
+    return np.arange(j0 - ip.q - 1, j0 + rows + ip.q + 1) % tab.size
+
+
+def _interpolated(samples: Floats, ip: Interpolator) -> Floats:
+    """Return the internal samples that depend on these table samples, all of what `_reach` gives."""
+    windows = np.ascontiguousarray(np.lib.stride_tricks.sliding_window_view(samples, ip.window)[:-1])
     out: Floats = (windows @ ip.matrix).reshape(-1)
+    return out
+
+
+def cubics(tabs: Sequence[Floats], coefficients: ArrayLike, ip: Interpolator, n0: int) -> Floats:
+    """Return the block from n0 of the carriers' sum, each times its own cubic c₀ + c₁u + c₂u² + c₃u³, u from 0 to 1.
+
+    The sum over the tables is taken for each power of u first, so that only the four sums are interpolated:
+    Σ_b (Σ_p c_bp u^p) x_b = Σ_p u^p (Σ_b c_bp x_b), and interpolating is linear.
+    """
+    reach = _reach(tabs[0], ip, n0, BLOCK)
+    sums = np.asarray(coefficients, dtype=float).T @ np.stack([tab[reach] for tab in tabs])
+    u = np.arange(BLOCK) / BLOCK
+    out = _interpolated(sums[-1], ip)
+    for row in sums[-2::-1]:
+        out = out * u + _interpolated(row, ip)
     return out
 
 
