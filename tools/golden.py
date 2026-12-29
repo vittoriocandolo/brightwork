@@ -14,11 +14,16 @@ change. Only regenerate them for a deliberate change to the sound, and say so in
 
 from __future__ import annotations
 
+import argparse
 import sys
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from brightwork_synth.patch import loads
 from brightwork_synth.render import export, render_takes
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
 
 GOLDEN = Path(__file__).resolve().parent.parent / "tests" / "golden"
 SETS = {  # name: (files, stereo)
@@ -32,8 +37,9 @@ SETS = {  # name: (files, stereo)
 }
 
 
-def main() -> int:
+def main(argv: Sequence[str] | None = None) -> int:
     """Render every golden set again, and write its files over the recorded ones."""
+    argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter).parse_args(argv)
     for name, (files, stereo) in SETS.items():
         p = loads((GOLDEN / f"{name}.toml").read_text(encoding="utf-8"))
         audio, report = render_takes(p, files, stereo=stereo)

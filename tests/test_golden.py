@@ -16,8 +16,10 @@ import pytest
 from brightwork_synth import wav
 from brightwork_synth.patch import loads
 from brightwork_synth.render import render_takes
+from tools import golden as tool
 from tools.golden import SETS
 
+BAD_USAGE = 2  # the exit status for arguments the tool does not know
 GOLDEN = Path(__file__).parent / "golden"
 ROUNDING = 1e-6  # of full scale: what another platform's rounding may change
 
@@ -38,3 +40,10 @@ def test_golden(name: str) -> None:
         assert golden.channels == (2 if stereo else 1)
         assert a.shape == golden.samples.shape
         assert np.max(np.abs(a - golden.samples)) <= ROUNDING
+
+
+def test_an_unknown_option_is_refused_before_anything_is_written() -> None:
+    """Refuse an unknown option, where to go on would replace the golden renders."""
+    with pytest.raises(SystemExit) as refused:
+        tool.main(["--unknown"])
+    assert refused.value.code == BAD_USAGE
