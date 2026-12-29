@@ -1172,7 +1172,10 @@ def _lengthen_rises(knots: Knots, factor: Decimal) -> Knots:
     return tuple((float(t), v) for t, (_, v) in zip(new, knots, strict=True))
 
 
-def softer(p: Patch, db: float, contact: float = 0.2) -> Patch:
+DEFAULT_CONTACT = 0.2  # a softer strike's rises and upper band edges, as a power of its gain: Hertz's contact law
+
+
+def softer(p: Patch, db: float, contact: float = DEFAULT_CONTACT) -> Patch:
     """Return the same cymbal struck `db` softer, by two rules of docs/design.md: Levels, sets and dynamics.
 
     With v = 10^(−db/20):
