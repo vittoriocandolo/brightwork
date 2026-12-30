@@ -199,6 +199,17 @@ Both ship as data checked by SHA-256. The 88.2 and 96 kHz files reuse their fami
 and 176.4 and 192 kHz with a quarter, so a 96 or 192 kHz file is exactly the 48 kHz file with the samples between filled
 in.
 
+**Many sub-bands at once.** Interpolating every sub-band's table is most of a render's work. But the interpolator is
+linear, and between two knots a shape is a cubic. So in each block of 2¹⁸ internal samples (0.17 s), the sub-bands whose
+shapes have no knot there, if there are more than four, are summed into four tables at the table rate, one for each
+power of time, and only those are interpolated:
+
+$$
+\sum_b\Bigl(\sum_{p=0}^{3}c_{bp}u^p\Bigr)x_b(u)=\sum_{p=0}^{3}u^p\sum_b c_{bp}\,x_b(u)
+$$
+
+The sound is the same within rounding, and a sub-band costs little once its shape is past its first knots.
+
 **Why tables at twice the base rate.** Tables at the internal rate would be simpler, but an 8 s table at 1.536 MHz holds
 12.3 million samples, 98 MB, and would need a transform of that length for every sub-band, however short the sound. At
 twice the base rate a table is 768,000 points, and the interpolator, a Kaiser-windowed sinc at 280 dB with 34 taps per

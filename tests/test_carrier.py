@@ -128,6 +128,20 @@ def test_interpolation_is_bit_identical_however_the_work_is_split() -> None:
             assert np.array_equal(carrier.block(tab, ip, starts[1]), serial[carrier.BLOCK : 2 * carrier.BLOCK])
 
 
+def test_carriers_under_cubics_are_summed_as_they_are_one_by_one() -> None:
+    """Interpolate seven tables under cubics together, across the end of the period, as each alone times its own."""
+    ip = carrier.interpolator(48000, 16)
+    tabs = [carrier.table(*noise(seed), ip.rate) for seed in range(1, 8)]
+    terms = np.random.default_rng(7).uniform(-1, 1, (7, 4))
+    u = np.arange(carrier.BLOCK) / carrier.BLOCK
+    last = spectrum.PERIOD * ip.rate * ip.up // carrier.BLOCK * carrier.BLOCK
+    for n0 in (0, last):
+        alone = [
+            np.polynomial.polynomial.polyval(u, c) * carrier.block(t, ip, n0) for t, c in zip(tabs, terms, strict=True)
+        ]
+        np.testing.assert_allclose(carrier.cubics(tabs, terms, ip, n0), np.sum(alone, axis=0), rtol=0, atol=1e-12)
+
+
 def test_the_carrier_is_periodic_with_period_8_s() -> None:
     """Find the carrier repeating after exactly 8 s."""
     ip = carrier.interpolator(48000, 16)

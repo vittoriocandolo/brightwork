@@ -3,6 +3,7 @@
 
 """Monotone cubic Hermite curves, their derivatives and jumps, and their time maps (docs/design.md: Shapes)."""
 
+import itertools
 import math
 from collections.abc import Iterator
 
@@ -81,6 +82,24 @@ def test_sliced_evaluation_is_the_same_curve() -> None:
         x = np.sort(np.concatenate((rng.uniform(t[0] - 0.3 * span, t[-1] + 0.3 * span, 3000), t)))
         assert np.array_equal(c.on(x), c(x))
         assert np.array_equal(c.on(x[:0]), x[:0])
+
+
+def test_a_stretch_without_a_knot_is_one_cubic() -> None:
+    """Return the curve's cubic between two knots, up to either, and none across a knot or outside them."""
+    for _, _, c in random_curves(5, 100):
+        for a, b in itertools.pairwise(c.t):
+            for start, end in ((a, b), (a + 0.2 * (b - a), a + 0.7 * (b - a))):
+                terms = c.cubic(float(start), float(end))
+                assert terms is not None
+                u = np.linspace(0.0, 1.0, 50)
+                got, t = np.polynomial.polynomial.polyval(u, terms), start + u * (end - start)
+                late = 4 * np.spacing(np.max(np.abs(t))) * np.max(np.abs(c.derivative(t)))  # what t's rounding moves
+                np.testing.assert_allclose(got, c(t), rtol=0, atol=1e-13 * np.max(np.abs(c.v)) + late)
+        width = float(np.min(np.diff(c.t)))
+        for knot in c.t:
+            assert c.cubic(float(knot) - width / 3, float(knot) + width / 3) is None
+        assert c.cubic(float(c.t[0]) - 2 * width, float(c.t[0]) - width) is None
+        assert c.cubic(float(c.t[-1]) + width, float(c.t[-1]) + 2 * width) is None
 
 
 def test_constant_outside_knots() -> None:
