@@ -129,7 +129,7 @@ def cpu() -> str:
             if line.startswith("model name"):
                 return line.split(":", 1)[1].strip()
     except OSError:
-        pass
+        pass  # only Linux has it: elsewhere the platform names the processor
     return platform.processor() or platform.machine()
 
 
