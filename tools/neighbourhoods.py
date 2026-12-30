@@ -44,6 +44,7 @@ KILO = 1000.0
 STEPS = {
     "damping": [i / 4 for i in range(13)],
     "damping_hz": [62.5 * 2.0**k for k in range(9)],  # 62.5 Hz to 16 kHz
+    "damping_spread": [i / 20 for i in range(11)],
     "bloom": [i / 4 for i in range(13)],
     "chatter": [i / 10 for i in range(11)],
     "spacing_hz": [0.0, 1.0, 2.0, 4.0, 7.0, 10.0, 14.0, 20.0, 28.0, 40.0, 56.0, 80.0, 113.0, 160.0, 200.0],
@@ -62,6 +63,7 @@ CONTROLS = (
     "spacing_hz",
     "damping",
     "damping_hz",
+    "damping_spread",
     "bloom",
     "chatter",
     "grains_hz",
@@ -69,6 +71,7 @@ CONTROLS = (
     "length",
     *STORAGE,
 )
+MODES = ("spacing_hz", "damping_spread")  # scanned only on a noise source
 RATTLE = ("grains_hz", "grain_ms")  # scanned only on a source that rattles
 
 
@@ -104,7 +107,7 @@ def candidates(name: str, control: str) -> tuple[list[float], float]:
         lo, hi = src["band_hz"]
         own = lo if control == "band low" else hi
         return [round(own * f, 1) for f in OCTAVES[control.split()[1]]], own
-    if (control == "spacing_hz" and kind == "tone") or (control in RATTLE and not src["grains_hz"]):
+    if (control in MODES and kind == "tone") or (control in RATTLE and not src["grains_hz"]):
         return [], math.nan
     own = float(src[control])
     return sorted(set(STEPS[control]) | {own}), own

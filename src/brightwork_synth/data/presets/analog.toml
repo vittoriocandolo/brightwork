@@ -1,5 +1,5 @@
 instrument = "cymbal"
-schema = 2
+schema = 3
 seed = 1                    # the cymbal: where its modes lie
 take = 1                    # the strike: round robins use take, take + 1, …
 

@@ -116,6 +116,22 @@ windows in log frequency sum to exactly 1. Each sub-band plays the shape on its 
 decay compressed, which is again a Hermite curve peaking at exactly 1. The closed hat's plates have 3 sub-bands and the
 crash's 8; with damping and bloom at 0 a source is one table, exactly the unsplit source.
 
+## Decay spread
+
+`damping_spread` gives the modes of one band decays of their own. A mode's rate is r = e^(`damping_spread` · z), with z
+drawn from the standard normal distribution by the seed, one to a cell, and held within ±2.3, where 2 in 100 would lie
+beyond. Like its place, its rate belongs to the cymbal: every take and every pitch keeps it.
+
+- **In decibels.** A mode of rate r plays the shape with every gain after its peak raised to the power r, which is r
+  times as many decibels at each knot. On an exponential decay that is the same as playing it r times faster, but the
+  knots stay where they are: no mode outlasts the shape, and the file is as long as without a spread.
+- **Blended.** Rates √2 apart, with exactly 1 in the middle, reach as far as the draws do: five at 0.3 and nine at 0.5.
+  A mode is shared between the two nearest its own by a cos² crossfade in log rate, as a line is between two sub-bands
+  in log frequency. Each rate has its own tables, split into the source's sub-bands, and all of them play on the same
+  time maps. At 0 a source is exactly as it is without the control.
+
+[The validation record](validation.md#decay-spread) compares this with every mode at its own rate.
+
 ## Chatter
 
 $$
@@ -221,8 +237,8 @@ matrix product per block it costs about 6 ns per internal sample, a fifth of a p
 **Why 32 times.** K is the smallest factor within the performance budget at which every preset is inside the validated
 domain with at least 3 dB of drive headroom, over seeds 1–4 × takes 1–4. At 16× the analog preset, whose square
 oscillators start in 20 µs, is inside in only 7 of its 16 seeds and takes; at 32× every preset is inside with at least
-10 dB of drive headroom ([validation](validation.md#the-frozen-policy)). A 5 s crash renders in at most 0.86 s and an 8
-s ride in at most 0.87 s from 44.1 to 96 kHz ([performance](validation.md#performance)).
+10 dB of drive headroom ([validation](validation.md#the-frozen-policy)). A 5 s crash renders in at most 1.27 s and an 8
+s ride in at most 1.47 s from 44.1 to 96 kHz ([performance](validation.md#performance)).
 
 Synthesis runs in blocks of 2¹⁸ samples aligned to the start, and the interpolation and the decimation are matrix
 products in fixed blocks, each on one thread; parallelism is across blocks. Every sample is therefore computed the same
@@ -250,7 +266,7 @@ every 0.5 dB of drive and both sides of every drive at which the knee slew drops
 presets' recorded neighbourhoods ([validation](validation.md#neighbourhoods)).
 
 `brightwork verify` renders the reference itself, at 128 times the base rate, checked against one at 256, and compares.
-The grid of 1,405 patches built from combined corners of the valid domain, the presets and their neighbourhoods are in
+The grid of 1,585 patches built from combined corners of the valid domain, the presets and their neighbourhoods are in
 [the validation record](validation.md).
 
 ![Every preset's drive headroom](figures/headroom.svg)
@@ -311,6 +327,7 @@ patch, from SHAKE-256 over a key that never changes:
 | -- | -- | -- |
 | modes | `cymbal/modes/v1`, seed | where each cell's mode lies |
 | strike | `cymbal/strike/v1`, seed, take | each mode's amplitude and phase |
+| decay | `cymbal/decay/v1`, seed | how fast each cell's mode decays |
 | noise | `cymbal/noise/v1`, seed, take | each bin's amplitude and phase |
 | phase | `cymbal/phase/v1`, seed, take | free partials' phases |
 | grains | `cymbal/grains/v1`, seed, take | each cell's collision and whether the shape keeps it |

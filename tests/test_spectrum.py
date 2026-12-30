@@ -262,6 +262,43 @@ def test_the_mix_between_centres_stays_near_the_power_law() -> None:
             assert np.all(np.abs(excess[at]) < AT_CENTRE)
 
 
+def test_decay_rates_cover_the_spread() -> None:
+    """Space decay rates √2 apart around exactly 1, as far as the spread reaches, and keep 1 alone for none."""
+    assert sp.decay_rates(0.0).tolist() == [1.0]
+    for spread, count in ((5e-324, 3), (0.1, 3), (0.3, 5), (0.5, 9)):
+        rates = sp.decay_rates(spread)
+        assert rates.size == count
+        assert rates[count // 2] == 1.0
+        np.testing.assert_allclose(rates[1:] / rates[:-1], math.sqrt(2), rtol=1e-15)
+        assert rates[-1] >= math.exp(sp.SPREAD_REACH * spread)
+
+
+def test_every_mode_is_shared_between_the_two_rates_around_its_own() -> None:
+    """Share each mode between neighbouring rates, in shares that sum to 1, by the crossfade of its own rate's place."""
+    seed, spacing, spread = 3, 18.0, 0.3
+    shares, rates = sp.decay_shares(seed, spacing, spread), sp.decay_rates(spread)
+    cells, _ = sp.mode_bins(seed, spacing)
+    own = np.exp(spread * sp.decay_draws(seed, sp.cells_below_top(spacing))[cells])
+    assert shares.shape == (rates.size, cells.size)
+    assert np.max(np.abs(shares.sum(axis=0) - 1.0)) <= WINDOW_SUM
+    for share, rate in zip(shares, rates, strict=True):
+        apart = np.minimum(2 * np.abs(np.log2(own / rate)), 1.0)  # in steps of √2
+        np.testing.assert_allclose(share, np.cos(0.5 * np.pi * apart) ** 2, atol=1e-13)
+
+
+def test_decay_draws_belong_to_the_cymbal() -> None:
+    """Draw standard normal values, held within the reach, from the seed and the cell alone."""
+    z = sp.decay_draws(1, 20_000)
+    assert abs(np.mean(z)) < 4 / math.sqrt(z.size)
+    assert np.std(z) == pytest.approx(0.982, abs=0.02)  # a normal's 1, less what is held at ±2.3
+    assert np.max(np.abs(z)) == sp.SPREAD_REACH
+    assert np.array_equal(sp.decay_draws(1, 500), z[:500])
+    assert not np.array_equal(sp.decay_draws(2, 500), z[:500])
+    # A cymbal resized by `pitch` keeps each mode's rate.
+    up = sp.decay_shares(1, 36.0, 0.3)
+    assert np.array_equal(up[:, :400], sp.decay_shares(1, 18.0, 0.3)[:, :400])
+
+
 def test_sub_bands_sum_to_the_source() -> None:
     """Split a source into sub-bands that sum to it, or keep it whole when it has one."""
     lines = sp.noise_lines(9, 1, 0.0)
@@ -292,9 +329,10 @@ def test_dither_is_triangular_and_never_reaches_one_lsb() -> None:
 
 def test_the_names_that_seed_and_mark_a_render_never_change() -> None:
     """Pin the keys of every seeded stream, the patch's instrument and the WAV chunk: new behaviour takes a new key."""
-    keys = (sp.MODES_KEY, sp.STRIKE_KEY, sp.NOISE_KEY, sp.PHASE_KEY, sp.GRAINS_KEY, sp.DITHER_KEY)
+    keys = (sp.MODES_KEY, sp.DECAY_KEY, sp.STRIKE_KEY, sp.NOISE_KEY, sp.PHASE_KEY, sp.GRAINS_KEY, sp.DITHER_KEY)
     assert keys == (
         b"cymbal/modes/v1",
+        b"cymbal/decay/v1",
         b"cymbal/strike/v1",
         b"cymbal/noise/v1",
         b"cymbal/phase/v1",
@@ -303,6 +341,12 @@ def test_the_names_that_seed_and_mark_a_render_never_change() -> None:
     )
     assert patch.INSTRUMENT == "cymbal"
     assert wav.PRIVATE == b"cymb"
+
+
+def test_a_subnormal_spread_sounds_as_none() -> None:
+    """Render the smallest float of a spread exactly as none: every mode at the middle rate, which is 1."""
+    none, tiny = (render.render(make(**{"noise[1].damping_spread": s}))[0] for s in (0.0, 5e-324))
+    np.testing.assert_array_equal(tiny, none)
 
 
 @pytest.mark.parametrize("field", ["damping", "bloom"])

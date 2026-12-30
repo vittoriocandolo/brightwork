@@ -323,11 +323,12 @@ def subbands_figure() -> str:
     t = np.linspace(0.0, 2.5, 2501)
     panel = Panel(70, 72, 660, 230, (0.0, 2500.0), (-60.0, 0.0))
     body = [panel.frame(time_ticks(2500.0), DB_TICKS[:4], "time")]
-    shown = plates.subbands[:: max(1, len(plates.subbands) // 4)]
+    alike = [sb for sb in plates.subbands if sb.rate == 1]  # the modes that decay as the shape says
+    shown = alike[:: max(1, len(alike) // 4)]
     for k, sb in enumerate(shown):
         body.append(panel.curve(1000 * t, db(sb.env(t)), f"c{k % 4}"))
     centres = plates.layout.centres
-    labels = ", ".join(f"{centres[plates.subbands.index(sb)] / 1000:.1f}" for sb in shown)
+    labels = ", ".join(f"{centres[alike.index(sb)] / 1000:.1f}" for sb in shown)
     subtitle = (
         f"crash plates, sub-bands centred at {labels} kHz: the higher, the later the peak; above 2.1 kHz, the sooner "
         "the fall"

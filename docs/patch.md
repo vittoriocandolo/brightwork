@@ -10,21 +10,22 @@ may be absent, meaning none. The parser refuses anything outside the valid domai
 
 ```toml
 instrument = "cymbal"
-schema = 2
+schema = 3
 seed = 1                    # the cymbal: where its modes lie
 take = 1                    # the strike: round robins use take, take + 1, …
 
 [[noise]]                   # noise[1], the plates: modes about 14 Hz apart
-level_db   = -2.0
-band_hz    = [6000.0, 16000.0]
-spacing_hz = 14.0           # mean distance between modes; 0 = continuous noise
-damping    = 0.5            # content at f decays (f / damping_hz)^damping times faster
-damping_hz = 6000.0         # above this frequency; up to it, as the shape says
-bloom      = 0.0            # content at f rises (f / f_ref)^bloom times slower
-chatter    = 0.0            # 0 … 1: gated at chatter_hz, as plates that slap
-chatter_hz = 220.0
-grains_hz  = 0.0            # collisions per second at the shape's peak, a rattle; 0 = none
-grain_ms   = 10.0           # each collision rings down 60 dB in this time
+level_db       = -2.0
+band_hz        = [6000.0, 16000.0]
+spacing_hz     = 14.0       # mean distance between modes; 0 = continuous noise
+damping        = 0.5        # content at f decays (f / damping_hz)^damping times faster
+damping_hz     = 6000.0     # above this frequency; up to it, as the shape says
+damping_spread = 0.0        # modes decay at rates of their own: s.d. of ln(rate); 0 = all alike
+bloom          = 0.0        # content at f rises (f / f_ref)^bloom times slower
+chatter        = 0.0        # 0 … 1: gated at chatter_hz, as plates that slap
+chatter_hz     = 220.0
+grains_hz      = 0.0        # collisions per second at the shape's peak, a rattle; 0 = none
+grain_ms       = 10.0       # each collision rings down 60 dB in this time
 amp = [                     # shape: 0 at both ends, highest point exactly 1
   { ms = 0.0,   gain = 0.0 },
   { ms = 0.3,   gain = 1.0 },
@@ -35,16 +36,17 @@ amp = [                     # shape: 0 at both ends, highest point exactly 1
 ]
 
 [[noise]]                   # noise[2], the stick's tick
-level_db   = -10.0
-band_hz    = [3000.0, 18000.0]
-spacing_hz = 0.0
-damping    = 0.0
-damping_hz = 3000.0
-bloom      = 0.0
-chatter    = 0.0
-chatter_hz = 220.0
-grains_hz  = 0.0
-grain_ms   = 10.0
+level_db       = -10.0
+band_hz        = [3000.0, 18000.0]
+spacing_hz     = 0.0
+damping        = 0.0
+damping_hz     = 3000.0
+damping_spread = 0.0
+bloom          = 0.0
+chatter        = 0.0
+chatter_hz     = 220.0
+grains_hz      = 0.0
+grain_ms       = 10.0
 amp = [
   { ms = 0.0,  gain = 0.0 },
   { ms = 0.03, gain = 1.0 },
@@ -124,6 +126,7 @@ Up to four `[[noise]]` tables.
 | `spacing_hz` | 0, or 1 – 200 | 0 is continuous noise: every line of the 1/8 Hz grid sounds, as for a stick's tick. From 1 Hz up, the source is **modes**: one per `spacing_hz` cell, at a place within its cell that the seed decides. |
 | `damping` | 0 – 3 | Content at f above `damping_hz` decays (f / `damping_hz`)^damping times faster than the shape says. |
 | `damping_hz` | 20 – 20,000 | Where the damping starts: up to it the source decays as the shape says. |
+| `damping_spread` | 0 – 0.5 | How far the modes' decays differ from each other: the standard deviation of the logarithm of their rates. 0 is all alike; it needs modes, so a `spacing_hz` of 1 or more. |
 | `bloom` | 0 – 3 | Content at f rises (f / f_ref)^bloom times slower: the highs build up after the strike. f_ref is the band's lower edge. |
 | `chatter` | 0 – 1 | Gates the source at `chatter_hz` while its shape sounds, as plates that slap: 0 is off, 1 full depth. |
 | `chatter_hz` | 10 – 4,000 | The gate's rate. |
@@ -151,7 +154,7 @@ Up to two `[[tone]]` tables: partials that you place.
 
 `tone[1]`'s lowest partial is also the root note written into the file, so samplers map a pitched cymbal by key.
 
-### Damping and bloom
+### Damping, its spread and bloom
 
 Higher modes of a cymbal decay faster, and after a hard strike energy moves from the struck modes up into higher ones,
 so the highs build up. `damping` and `bloom` say how much, per source. A source decays exactly as its shape says up to
@@ -163,6 +166,12 @@ playing the shape on its own time map, and crossfades them in frequency; the rep
 sub-band centres the decay follows the power law within about 1 dB at 20 dB down. Damping or bloom must not compress or
 stretch the content at 20 kHz more than 1000 times relative to f_ref: from 20 Hz that allows 1, from 300 Hz 1.6, from 6
 kHz any value up to 3.
+
+`damping_spread` gives each mode a decay rate of its own, which the seed decides: a mode with rate r is r times as many
+decibels down at each knot after the peak as the shape says, so every mode still ends when the shape does. At 0.3 two
+modes in three have a rate between 0.74 and 1.35. As a cymbal rings, its fast modes leave and its slow ones stay, so its
+sound thins out to fewer and fewer modes instead of fading as one. The slow ones also carry the tail: at the same shape
+it is louder than without a spread, so lower the shape's later knots to keep its level.
 
 ### Chatter
 
@@ -275,6 +284,7 @@ The parser refuses, listing every problem with its path:
 - a `wave` or `phase` outside its values;
 - a sub-band that would end after 8 s, and damping or bloom whose compression or stretch at 20 kHz would exceed 1000,
   which keeps a source within 21 sub-bands;
+- a `damping_spread` on continuous noise, which has no modes;
 - anything outside the valid domain:
 
 | Quantity | Valid range |
@@ -285,6 +295,7 @@ The parser refuses, listing every problem with its path:
 | partials | 1–16 per tone, strictly increasing, 20 Hz – 20 kHz; levels −60 – 0 dB, with the loudest exactly 0 |
 | `wave` / `phase` | `"sine"` or `"square"` / `"strike"` or `"free"` |
 | `damping`, `bloom` | 0 – 3, with (20 kHz / `damping_hz`)^damping and (20 kHz / f_ref)^bloom ≤ 1000 |
+| `damping_spread` | 0 – 0.5; 0 on continuous noise |
 | `chatter` / `chatter_hz` | 0 – 1 / 10 – 4,000 |
 | storage `bits` / `rate_hz` / `filter_hz` | 0 or 2 – 16 / 4 – 96 kHz / 1 – 20 kHz |
 | `grains_hz` / `grain_ms` | 0, or 0.125 – 4,000 / 1 – 1,000, with grains_hz · grain_ms / 1000 ≤ 64 collisions ringing at once |
@@ -307,9 +318,10 @@ Comments of your own are not kept. Paths count from 1 in parser messages, the re
 A patch states its schema, so a later renderer can read it as it was meant, and a renderer refuses a schema it does not
 know rather than guess.
 
-- **Schema 2**, the current one, adds `damping_hz` to every source.
+- **Schema 3**, the current one, adds `damping_spread` to noise sources.
+- **Schema 2** adds `damping_hz` to every source.
 - **Schema 1** has no `damping_hz`.
 
-Brightwork still reads schema 1 and renders it exactly as it always sounded: its damping starts at the lower edge of the
-source's band, or at a tone's lowest partial when that is higher. The editing commands write it back as schema 2 with
-that frequency, which sounds the same.
+Brightwork still reads the older schemas and renders them exactly as they always sounded: without a spread, and in
+schema 1 with the damping starting at the lower edge of the source's band, or at a tone's lowest partial when that is
+higher. The editing commands write them back as schema 3 with those values, which sounds the same.

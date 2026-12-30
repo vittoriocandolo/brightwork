@@ -1,41 +1,43 @@
 instrument = "cymbal"
-schema = 2
+schema = 3
 seed = 2                    # the cymbal: where its modes lie
 take = 1                    # the strike: round robins use take, take + 1, …
 
 [[noise]]                   # noise[1]
-level_db   = -21.8
-band_hz    = [500.0, 19000.0]
-spacing_hz = 18.0           # mean distance between modes; 0 = continuous noise
-damping    = 0.5            # content at f decays (f / damping_hz)^damping times faster
-damping_hz = 2100.0         # above this frequency; up to it, as the shape says
-bloom      = 0.8            # content at f rises (f / f_ref)^bloom times slower
-chatter    = 0.0            # 0 … 1: gated at chatter_hz, as plates that slap
-chatter_hz = 220.0
-grains_hz  = 0.0            # collisions per second at the shape's peak, a rattle; 0 = none
-grain_ms   = 10.0           # each collision rings down 60 dB in this time
+level_db       = -21.8
+band_hz        = [500.0, 19000.0]
+spacing_hz     = 18.0       # mean distance between modes; 0 = continuous noise
+damping        = 0.5        # content at f decays (f / damping_hz)^damping times faster
+damping_hz     = 2100.0     # above this frequency; up to it, as the shape says
+damping_spread = 0.3        # modes decay at rates of their own: s.d. of ln(rate); 0 = all alike
+bloom          = 0.8        # content at f rises (f / f_ref)^bloom times slower
+chatter        = 0.0        # 0 … 1: gated at chatter_hz, as plates that slap
+chatter_hz     = 220.0
+grains_hz      = 0.0        # collisions per second at the shape's peak, a rattle; 0 = none
+grain_ms       = 10.0       # each collision rings down 60 dB in this time
 amp = [                     # shape: 0 at both ends, peak exactly 1
   { ms = 0.0,    gain = 0.0 },
   { ms = 3.0,    gain = 1.0 },
-  { ms = 250.0,  gain = 0.55 },
-  { ms = 900.0,  gain = 0.22 },
-  { ms = 2000.0, gain = 0.07 },
-  { ms = 3200.0, gain = 0.02 },
-  { ms = 4500.0, gain = 0.006 },
+  { ms = 250.0,  gain = 0.52 },
+  { ms = 900.0,  gain = 0.19 },
+  { ms = 2000.0, gain = 0.054 },
+  { ms = 3200.0, gain = 0.014 },
+  { ms = 4500.0, gain = 0.0036 },
   { ms = 6000.0, gain = 0.0 },
 ]
 
 [[noise]]                   # noise[2]
-level_db   = -24.8
-band_hz    = [2000.0, 19000.0]
-spacing_hz = 0.0            # mean distance between modes; 0 = continuous noise
-damping    = 0.0            # content at f decays (f / damping_hz)^damping times faster
-damping_hz = 2000.0         # above this frequency; up to it, as the shape says
-bloom      = 0.0            # content at f rises (f / f_ref)^bloom times slower
-chatter    = 0.0            # 0 … 1: gated at chatter_hz, as plates that slap
-chatter_hz = 220.0
-grains_hz  = 0.0            # collisions per second at the shape's peak, a rattle; 0 = none
-grain_ms   = 10.0           # each collision rings down 60 dB in this time
+level_db       = -24.8
+band_hz        = [2000.0, 19000.0]
+spacing_hz     = 0.0        # mean distance between modes; 0 = continuous noise
+damping        = 0.0        # content at f decays (f / damping_hz)^damping times faster
+damping_hz     = 2000.0     # above this frequency; up to it, as the shape says
+damping_spread = 0.0        # modes decay at rates of their own: s.d. of ln(rate); 0 = all alike
+bloom          = 0.0        # content at f rises (f / f_ref)^bloom times slower
+chatter        = 0.0        # 0 … 1: gated at chatter_hz, as plates that slap
+chatter_hz     = 220.0
+grains_hz      = 0.0        # collisions per second at the shape's peak, a rattle; 0 = none
+grain_ms       = 10.0       # each collision rings down 60 dB in this time
 amp = [                     # shape: 0 at both ends, peak exactly 1
   { ms = 0.0,  gain = 0.0 },
   { ms = 0.05, gain = 1.0 },

@@ -60,6 +60,7 @@ TOP_HZ = 20000.0
 DAMPED = 0.2  # the share of random fixtures that a damper chokes
 RATTLING = 0.3  # the share of random sources that rattle
 STORING = 0.2  # the share of random fixtures that are stored
+SPREADING = 0.3  # the share of random sources of modes whose decays are spread
 MOVED = 0.5  # the share of damped random sources whose damping starts elsewhere than at their lowest content
 FOURFOLD = 0.2  # the share of random fixtures exported at 4× their family's base rate
 
@@ -91,7 +92,7 @@ STRUCK = amp((0, 0), (0.02, 1), (0.12, 0.7), (20, 0.12), (60, 0))  # a tone's sh
 
 
 def noise(level: float, band: Sequence[float], spacing: float = 14.0, shape: Knots = PLATES, **fields: float) -> Source:
-    """Write a noise source; `fields` sets damping (0.5 unless set), bloom, chatter, chatter_hz (220 Hz) and rattle.
+    """Write a noise source; `fields` sets any other number, such as damping (0.5 unless set) or chatter_hz (220).
 
     The damping starts at the band's lower edge unless damping_hz is set.
     """
@@ -101,6 +102,7 @@ def noise(level: float, band: Sequence[float], spacing: float = 14.0, shape: Kno
         "spacing_hz": float(spacing),
         "damping": 0.5,
         "damping_hz": float(band[0]),
+        "damping_spread": 0.0,
         "bloom": 0.0,
         "chatter": 0.0,
         "chatter_hz": 220.0,
@@ -109,7 +111,7 @@ def noise(level: float, band: Sequence[float], spacing: float = 14.0, shape: Kno
         "amp": copy.deepcopy(shape),
     }
     for key, value in fields.items():
-        if key not in ("damping", "damping_hz", "bloom", "chatter", "chatter_hz", "grains_hz", "grain_ms"):
+        if key not in source or not isinstance(source[key], float):
             msg = f"a noise source has no field {key!r} to set"
             raise TypeError(msg)
         source[key] = float(value)
@@ -224,7 +226,19 @@ def fixtures() -> list[Fixture]:
         if valid(edits):
             out.append((family, name, edits))
 
-    for family in (_noise, _damping, _chatter, _ticks, _tones, _chokes, _layers, _dynamics, _rattles, _storage):
+    for family in (
+        _noise,
+        _damping,
+        _spread,
+        _chatter,
+        _ticks,
+        _tones,
+        _chokes,
+        _layers,
+        _dynamics,
+        _rattles,
+        _storage,
+    ):
         family(add)
     _seeds(add, out)
     _rates(add)
@@ -275,6 +289,23 @@ def _damping(add: Add) -> None:
                         noise=[noise(0, (300, 20000), spacing, shape, **bends)],
                         **{"drive.db": float(drive)},
                     )
+
+
+def _spread(add: Add) -> None:
+    """Add spreads of the modes' decays × spacing × (damping, bloom), on short and long shapes, level × drive."""
+    pairs = ((0, 0), (0, 12), (0, 24), (12, 0), (12, 12))
+    for spread in (0.05, 0.3, 0.5):
+        for spacing in (1, 16, 200):
+            for damping, bloom in ((0, 0), (1, 1)):
+                for sname, shape in (("short", PLATES), ("long", LONG)):
+                    for level, drive in pairs:
+                        bends = {"damping": damping, "damping_spread": spread, "bloom": bloom}
+                        add(
+                            "spread",
+                            f"p{spread:g}-s{spacing}-c{damping}-b{bloom}-{sname}-L{level}-d{drive}",
+                            noise=[noise(level, (300, 20000), spacing, shape, **bends)],
+                            **{"drive.db": float(drive)},
+                        )
 
 
 def _chatter(add: Add) -> None:
@@ -480,6 +511,7 @@ def _random(out: list[Fixture]) -> None:
     stores = np.random.default_rng(2028)  # and storage too
     fours = np.random.default_rng(2029)  # and the 4× rates, drawn after validity so every earlier fixture stays
     starts = np.random.default_rng(2030)  # and where the damping starts, always valid, for the same reason
+    spreads = np.random.default_rng(2031)  # and the spread of the modes' decays
     made = 0
     while made < RANDOM_FIXTURES:
         e = random_edits(rng)
@@ -496,6 +528,9 @@ def _random(out: list[Fixture]) -> None:
                 top = math.log10(TOP_HZ)
                 lowest = max(math.log10(patch.MIN_HZ), top - 0.999 * math.log10(MAX_COMPRESSION) / source["damping"])
                 source["damping_hz"] = float(10 ** starts.uniform(lowest, top))
+        for source in e["noise"]:
+            if source["spacing_hz"] and spreads.uniform() < SPREADING:
+                source["damping_spread"] = float(spreads.uniform(0, patch.MAX_SPREAD))
         if valid(e):
             if fours.uniform() < FOURFOLD:
                 four = {**e, "output.sample_rate": 4 * FAMILY[int(e["output.sample_rate"])]}

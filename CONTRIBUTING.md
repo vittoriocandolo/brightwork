@@ -65,11 +65,11 @@ it drives liquidsfz with.
   change: the golden renders allow a millionth of full scale.
 - **Patches have no defaults.** A new field means a new schema version, and older schemas keep rendering exactly as
   before.
-- **Seeds and names are forever.** The keys that seed the modes, the strike, the noise, the phases, the collisions and
-  the dither, `cymbal/modes/v1`, `cymbal/strike/v1`, `cymbal/noise/v1`, `cymbal/phase/v1`, `cymbal/grains/v1` and
-  `cymbal/dither/v1`, the patch's `instrument = "cymbal"` and the WAV chunk `cymb` never change: a new behaviour takes a
-  new key. They keep the name the instrument was designed under, so that the evidence in `docs/` stays the evidence for
-  this code.
+- **Seeds and names are forever.** The keys that seed the modes, their decays, the strike, the noise, the phases, the
+  collisions and the dither, `cymbal/modes/v1`, `cymbal/decay/v1`, `cymbal/strike/v1`, `cymbal/noise/v1`,
+  `cymbal/phase/v1`, `cymbal/grains/v1` and `cymbal/dither/v1`, the patch's `instrument = "cymbal"` and the WAV chunk
+  `cymb` never change: a new behaviour takes a new key. They keep the name the instrument was designed under, so that
+  the evidence in `docs/` stays the evidence for this code.
 - **Every render is judged.** A change to the synthesis keeps the validated domain's rule honest: `docs/validation.md`
   records the evidence, and the adversarial grid in `docs/grid` is checked by the tests.
 - **Every behaviour has a test,** written as a property that holds on every platform, such as "rendering in blocks never

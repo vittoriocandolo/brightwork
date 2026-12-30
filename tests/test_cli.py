@@ -253,7 +253,7 @@ def test_errors_are_reported(capsys: pytest.CaptureFixture[str], tmp_path: Path)
     """Report an invalid patch's every problem, a missing file, and a WAV without a patch or not a WAV at all."""
     bad = tmp_path / "bad.toml"
     bad.write_text(
-        EXAMPLE.replace("damping    = 0.5", "damping    = 4.0").replace("seed = 1 ", "seed = -1 "),
+        EXAMPLE.replace("damping        = 0.5", "damping        = 4.0").replace("seed = 1 ", "seed = -1 "),
         encoding="utf-8",
     )
     code, _, err = run(capsys, "render", bad, "--out", tmp_path / "x.wav")
@@ -389,7 +389,7 @@ def test_verify(capsys: pytest.CaptureFixture[str], example: Path) -> None:
     assert "2 of 2 takes pass" in out
     hot = example.with_name("hot.toml")
     hot.write_text(
-        EXAMPLE.replace("level_db   = -2.0", "level_db   = 6.0").replace("db = 0.0 ", "db = 24.0 "),
+        EXAMPLE.replace("level_db       = -2.0", "level_db       = 6.0").replace("db = 0.0 ", "db = 24.0 "),
         encoding="utf-8",
     )
     code, out, _ = run(capsys, "verify", hot)

@@ -123,6 +123,7 @@ sound the right way.
 | Close it on a beat | `brightwork choke open.toml 250` |
 | Lengthen or choke a crash | `brightwork stretch crash.toml all 1.5`; `brightwork choke crash.toml 450` |
 | Make a crash's highs decay faster | raise `noise[1].damping`, or lower `noise[1].damping_hz`, where it starts |
+| Make a cymbal's tail thin out sooner, or fade as one | raise `noise[1].damping_spread`, or set it to 0 |
 | Raise the bloom | raise `noise[1].bloom` |
 | A splash | raise the crash's band (`noise[1].band_hz` from 1.2 kHz) and add a damper from 1 at 200 ms to 0 at 1.2 s |
 | A china | a lower band (`[400, 9000]`), `chatter` 0.7 at its 220 Hz, and a damper from 1 at 150 ms to 0 at 1.5 s |
@@ -269,8 +270,8 @@ against the Ballast preset in the table, at 124 bpm for `house`, 126 for `tech-h
 | `closed` | `house` | offbeats, 10 dB under | +5.6 dB |  |
 | `open` | `house` | offbeats, 10 dB under | +5.4 dB |  |
 | `pedal` | `house` | offbeats, 10 dB under | +4.9 dB |  |
-| `crash` | `house` | once per two bars, 6 dB under | +9.2 dB |  |
-| `ride` | `house` | offbeats, 10 dB under | +5.0 dB |  |
+| `crash` | `house` | once per two bars, 6 dB under | +9.5 dB |  |
+| `ride` | `house` | offbeats, 10 dB under | +4.9 dB |  |
 | `bell` | `house` | offbeats, 10 dB under | +3.6 dB |  |
 | `analog` | `house` | offbeats, 10 dB under | +5.3 dB | 0.7 dB short, held at −1 dBFS by its peak |
 | `shaker` | `house` | offbeats, 10 dB under | +5.3 dB |  |
@@ -278,13 +279,13 @@ against the Ballast preset in the table, at 124 bpm for `house`, 126 for `tech-h
 | `offbeat` | `trance` | offbeats, 10 dB under | +4.0 dB |  |
 | `tight` | `tech-house` | offbeats, 10 dB under | +4.8 dB |  |
 | `dead` | `house` | offbeats, 10 dB under | +5.7 dB |  |
-| `wash` | `house` | offbeats, 10 dB under | +4.4 dB |  |
+| `wash` | `house` | offbeats, 10 dB under | +4.1 dB |  |
 | `house-open` | `house` | offbeats, 10 dB under | +5.4 dB |  |
 | `house-ride` | `house` | offbeats, 10 dB under | +5.3 dB |  |
 | `house-tamb` | `house` | offbeats, 10 dB under | +4.9 dB |  |
 | `shaker-16` | `tech-house` | offbeats, 10 dB under | +4.7 dB |  |
 | `top` | `tech-house` | offbeats, 10 dB under | +4.4 dB |  |
-| `trance-crash` | `trance` | once per two bars, 6 dB under | +7.9 dB |  |
+| `trance-crash` | `trance` | once per two bars, 6 dB under | +8.1 dB |  |
 | `trance-ride` | `trance` | offbeats, 10 dB under | +3.3 dB |  |
 | `analog-open` | `house` | offbeats, 10 dB under | +5.4 dB |  |
 | `analog-cymbal` | `house` | once per two bars, 6 dB under | +9.3 dB |  |

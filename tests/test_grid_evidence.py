@@ -41,6 +41,7 @@ DENSE_STEP_DB = 0.05
 FAMILIES = {
     "noise",
     "damping",
+    "spread",
     "chatter",
     "ticks",
     "tones",

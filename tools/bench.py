@@ -32,6 +32,7 @@ from brightwork_synth import cli
 from brightwork_synth.pack import Options, build
 from brightwork_synth.patch import Noise, loads, softer, stretch
 from brightwork_synth.render import FAMILY, decimator, render
+from brightwork_synth.voice import voice
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -52,6 +53,7 @@ LOW_TAIL = Noise(  # a fourth source with a low band, under the crash
     0.0,
     0.3,
     300.0,
+    0.0,
     1.0,
     0.0,
     220.0,
@@ -63,12 +65,12 @@ LOW_TAIL = Noise(  # a fourth source with a low band, under the crash
 
 @dataclasses.dataclass(frozen=True)
 class Hit:
-    """One case's results: the fastest render of a new take, of a cached one, memory, length and sub-bands."""
+    """One case's results: the fastest render of a new take, of a cached one, memory and tables."""
 
     fresh: float
     cached: float
     mib: float
-    subbands: int
+    tables: int
 
 
 def _memory() -> int:
@@ -86,7 +88,7 @@ def _hit(name: str, rate: int, ms: float, *, low_tail: bool) -> Hit:
         p = dataclasses.replace(p, noise=(*p.noise, LOW_TAIL))
     p = stretch(p, "all", ms / p.length_ms, after_ms=0.0)
     decimator(FAMILY[rate])  # loading the shipped coefficients is not part of a render
-    _, report = render(dataclasses.replace(p, take=999))  # first-use costs of the libraries, not of this render
+    render(dataclasses.replace(p, take=999))  # first-use costs of the libraries, not of this render
     base = _memory()
     fresh, cached = float("inf"), float("inf")
     for take in range(1, 1 + REPEAT):
@@ -98,7 +100,7 @@ def _hit(name: str, rate: int, ms: float, *, low_tail: bool) -> Hit:
         render(q)
         cached = min(cached, time.perf_counter() - t0)
     peak = _memory()
-    return Hit(fresh, cached, (peak - base) / 1024, sum(s.subbands for s in report.sources))
+    return Hit(fresh, cached, (peak - base) / 1024, sum(len(s.subbands) for s in voice(p).sources))
 
 
 def _kit() -> tuple[float, float, int]:
@@ -141,7 +143,7 @@ def main() -> int:
         f"NumPy {np.__version__}, SciPy {scipy.__version__}\n",
     )
     out.write(
-        f"{'sound':<30s} {'rate':>6s} {'sub-bands':>9s} {'new take':>9s} {'cached':>8s} {'limit':>7s} {'memory':>8s}\n",
+        f"{'sound':<30s} {'rate':>6s} {'tables':>9s} {'new take':>9s} {'cached':>8s} {'limit':>7s} {'memory':>8s}\n",
     )
     ok = True
     for label, name, ms, low_tail, limit in CASES:
@@ -150,7 +152,7 @@ def main() -> int:
             fine = r.fresh <= limit and r.mib <= MEMORY_MIB
             ok &= fine
             out.write(
-                f"{label:<30s} {rate:6d} {r.subbands:9d} {1000 * r.fresh:7.0f}ms {1000 * r.cached:6.0f}ms "
+                f"{label:<30s} {rate:6d} {r.tables:9d} {1000 * r.fresh:7.0f}ms {1000 * r.cached:6.0f}ms "
                 f"{1000 * limit:5.0f}ms {r.mib:5.0f}MiB {'' if fine else 'OVER BUDGET'}\n",
             )
     seconds, mib, files = fresh(_kit)
