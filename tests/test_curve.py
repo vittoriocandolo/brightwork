@@ -12,7 +12,7 @@ import pytest
 from numpy.typing import NDArray
 from scipy.interpolate import CubicHermiteSpline, PchipInterpolator
 
-from brightwork_synth.curve import Curve, amplitude_curve, mapped, pchip_slopes, peak_index
+from brightwork_synth.curve import Curve, amplitude_curve, faded, mapped, pchip_slopes, peak_index
 
 type Knots = tuple[NDArray[np.float64], NDArray[np.float64]]
 
@@ -342,6 +342,22 @@ def test_the_identity_map_is_the_shape_itself() -> None:
     e = amplitude_curve([0.0, 0.0004, 0.025, 0.18], [0.0, 1.0, 0.45, 0.0])
     assert mapped(e, 1.0, 1.0) is e
     assert mapped(e) is e
+
+
+def test_a_faded_shape_falls_so_many_times_the_decibels() -> None:
+    """Fade a shape at a rate: its decibels after the peak times the rate, its rise, its knots and its end the same."""
+    t = np.array([0.0, 0.001, 0.004, 0.05, 0.2, 0.5])
+    shape = amplitude_curve(t, [0.0, 0.3, 1.0, 0.4, 0.05, 0.0])
+    assert faded(shape, 1.0) is shape
+    for rate in (0.5, 0.75, 1.5, 3.0):
+        e = faded(shape, rate)
+        assert np.array_equal(e.t, t)
+        assert np.array_equal(e.v[:3], shape.v[:3])
+        np.testing.assert_allclose(np.log(e.v[3:5]), rate * np.log(shape.v[3:5]), rtol=1e-14)
+        assert e.v[-1] == 0.0
+        assert e.d[2] == e.d[-1] == 0.0
+        fine = e(np.linspace(0.004, 0.5, 2001))
+        assert np.all(np.diff(fine) <= 0)
 
 
 def test_a_map_needs_a_flat_peak() -> None:

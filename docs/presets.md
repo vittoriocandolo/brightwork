@@ -11,8 +11,8 @@ one output setting, so any of them combine into one kit. Each sound below is the
 | [closed](#closed) | 89 ms | 11.3 kHz | −32.8 LUFS | −7.9 dBFS | 25.7 dB |
 | [open](#open) | 795 ms | 10.1 kHz | −32.6 LUFS | −15.2 dBFS | 34.3 dB |
 | [pedal](#pedal) | 43 ms | 7.0 kHz | −32.1 LUFS | −7.9 dBFS | 28.2 dB |
-| [crash](#crash) | 2522 ms | 7.6 kHz | −32.4 LUFS | −18.4 dBFS | 39.6 dB |
-| [ride](#ride) | 3393 ms | 5.7 kHz | −32.5 LUFS | −15.5 dBFS | 34.2 dB |
+| [crash](#crash) | 3024 ms | 7.5 kHz | −32.7 LUFS | −18.4 dBFS | 39.6 dB |
+| [ride](#ride) | 4169 ms | 5.6 kHz | −32.6 LUFS | −15.5 dBFS | 34.2 dB |
 | [bell](#bell) | 2973 ms | 1.1 kHz | −32.5 LUFS | −19.8 dBFS | any |
 | [analog](#analog) | 49 ms | 7.5 kHz | −33.3 LUFS | −6.3 dBFS | 14.7 dB |
 | [shaker](#shaker) | 106 ms | 7.8 kHz | −32.6 LUFS | −10.3 dBFS | 29.8 dB |
@@ -20,13 +20,13 @@ one output setting, so any of them combine into one kit. Each sound below is the
 | [offbeat](#offbeat) | 440 ms | 12.3 kHz | −32.5 LUFS | −13.1 dBFS | 30.9 dB |
 | [tight](#tight) | 47 ms | 10.4 kHz | −33.1 LUFS | −6.4 dBFS | 24.3 dB |
 | [dead](#dead) | 86 ms | 4.4 kHz | −33.0 LUFS | −8.3 dBFS | 28.5 dB |
-| [wash](#wash) | 5315 ms | 5.0 kHz | −32.6 LUFS | −21.1 dBFS | 43.0 dB |
+| [wash](#wash) | 6109 ms | 4.9 kHz | −32.6 LUFS | −21.2 dBFS | 43.0 dB |
 | [house-open](#house-open) | 566 ms | 9.3 kHz | −32.6 LUFS | −12.3 dBFS | 33.5 dB |
 | [house-ride](#house-ride) | 1632 ms | 6.0 kHz | −32.6 LUFS | −15.3 dBFS | 37.7 dB |
 | [house-tamb](#house-tamb) | 80 ms | 7.8 kHz | −32.1 LUFS | −10.4 dBFS | 29.8 dB |
 | [shaker-16](#shaker-16) | 58 ms | 8.8 kHz | −32.9 LUFS | −7.7 dBFS | 27.1 dB |
 | [top](#top) | 144 ms | 10.6 kHz | −32.7 LUFS | −9.7 dBFS | 28.8 dB |
-| [trance-crash](#trance-crash) | 3188 ms | 7.8 kHz | −32.5 LUFS | −20.4 dBFS | 40.0 dB |
+| [trance-crash](#trance-crash) | 3989 ms | 7.7 kHz | −32.7 LUFS | −20.4 dBFS | 40.0 dB |
 | [trance-ride](#trance-ride) | 2602 ms | 7.0 kHz | −32.5 LUFS | −18.2 dBFS | 38.0 dB |
 | [analog-open](#analog-open) | 396 ms | 7.7 kHz | −32.6 LUFS | −13.8 dBFS | 25.3 dB |
 | [analog-cymbal](#analog-cymbal) | 1089 ms | 5.4 kHz | −32.6 LUFS | −16.6 dBFS | 25.5 dB |

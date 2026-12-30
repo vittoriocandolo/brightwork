@@ -14,11 +14,11 @@ The first public release. The presets' voicing may change in later versions, and
 
 - A one-voice hi-hat, cymbal and percussion synthesizer: noise sources of seeded modes or continuous noise in a band,
   tones of square or sine partials struck at zero phase or free, damping that makes frequencies above a chosen one decay
-  faster, bloom that makes high ones rise later, chatter that gates a source as plates that slap, a damper over every
-  source, and a tanh drive, all computed at 32 times the sample rate. A render depends only on its patch: the cymbal is
-  its seed, the strike its take.
+  faster, a spread that gives each mode a decay of its own, bloom that makes high ones rise later, chatter that gates a
+  source as plates that slap, a damper over every source, and a tanh drive, all computed at 32 times the sample rate. A
+  render depends only on its patch: the cymbal is its seed, the strike its take.
 - The validated domain: every render reports whether it lies where its aliasing is demonstrated below −100 dB, from a
-  rule refit on an adversarial grid of 1,405 fixtures, with the cause of any predicted aliasing and the drive headroom
+  rule refit on an adversarial grid of 1,585 fixtures, with the cause of any predicted aliasing and the drive headroom
   left before the status changes. `brightwork verify` checks a render against a reference rendered at 128 times the base
   rate, itself checked against one at 256.
 - Rattles for shakers, tambourines, maracas and cabasas: any source can sound at a seeded stream of collisions,
@@ -35,7 +35,7 @@ The first public release. The presets' voicing may change in later versions, and
   `bell`, `analog-cymbal`, `sizzle`, `china` and `splash`; the tops `shaker` and `tambourine`; and `house-open`,
   `house-ride`, `house-tamb`, `tight`, `top`, `shaker-16`, `offbeat`, `trance-ride`, `trance-crash`, `dead` and `wash`.
 - Patches in TOML, read as UTF-8 or UTF-16, with every field required, every problem reported with its field path, and a
-  canonical form. Schema 2 is current; patches of schema 1 still read and render exactly as they always sounded.
+  canonical form. Schema 3 is current; patches of schemas 1 and 2 still read and render exactly as they always sounded.
 - Editing commands that write a complete patch, to standard output or with `-o` to a file: `pitch` by semitones or to a
   note, `stretch` of chosen curves, `choke` with a 60 dB release, and `softer`, the same cymbal struck softer.
 - Exports at 44.1, 48, 88.2, 96, 176.4 and 192 kHz, as float32 or as 24- or 16-bit PCM with seeded TPDF dither, at a

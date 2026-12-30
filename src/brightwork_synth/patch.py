@@ -37,7 +37,8 @@ type Knots = tuple[tuple[float, float], ...]  # a curve's (ms, value) knots
 type Row = tuple[str, str, str]  # a canonical line's key, value and comment
 
 INSTRUMENT = "cymbal"
-SCHEMA = 2  # schema 1 lacks damping_hz, which _damped_from fills so that its patches render as they always did
+SCHEMA = 3
+SINCE = {"damping_hz": 2, "damping_spread": 3}  # the schema each field newer than schema 1 came with
 SAMPLE_RATES = (44100, 48000, 88200, 96000, 176400, 192000)
 FORMATS = ("float32", "pcm24", "pcm16")
 WAVES = ("sine", "square")
@@ -56,6 +57,7 @@ MAX_TONES = 2
 MAX_PARTIALS = 16
 MAX_KNOTS = 32
 MAX_SPACING = 200.0
+MAX_SPREAD = 0.5  # nine decay rates, each with its own tables
 MIN_HZ = 20.0  # the lowest frequency of a band's edge, a partial or a damping
 MIN_SPACING_MS = Decimal("0.01")  # 10 µs, compared on the decimal values as written
 PAIR = 2  # a knot, a partial and a band are two numbers each
@@ -98,6 +100,16 @@ def _spacing(problems: _Problems, path: str, spacing: object, _checked: dict[str
     if hz is not None and 0 < hz < 1:
         problems.add(path, f"{hz:g} Hz: modes need 1 … {MAX_SPACING:g} Hz, or 0 for noise")
     return hz
+
+
+def _spread(problems: _Problems, path: str, spread: object, checked: dict[str, Any]) -> object:
+    """Check the spread of the modes' decays, which continuous noise, having no modes, cannot have."""
+    value = problems.number(path, spread, 0.0, MAX_SPREAD)
+    if value and checked["spacing_hz"] == 0:
+        problems.add(
+            path, f"{value:g}, but continuous noise has no modes; 0, or a spacing_hz of 1 … {MAX_SPACING:g} Hz"
+        )
+    return value
 
 
 def _grains(problems: _Problems, path: str, grains: object, _checked: dict[str, Any]) -> object:
@@ -302,6 +314,9 @@ class Noise:
     )
     damping: float = field(metadata=_DAMPING)
     damping_hz: float = field(metadata=_DAMPING_HZ)
+    damping_spread: float = field(
+        metadata=_spec(_NUMBER, _spread, note="modes decay at rates of their own: s.d. of ln(rate); 0 = all alike"),
+    )
     bloom: float = field(metadata=_BLOOM)
     chatter: float = field(metadata=_CHATTER)
     chatter_hz: float = field(metadata=_CHATTER_HZ)
@@ -780,6 +795,11 @@ def _damped_from(table: dict[str, Any]) -> object:
     return lowest if type(lowest) in {int, float} and MIN_HZ <= lowest <= TOP_HZ else TOP_HZ
 
 
+def _before(key: str, table: dict[str, Any]) -> object:
+    """Return what a source's field newer than its schema was before it came, so that it renders as it always did."""
+    return _damped_from(table) if key == "damping_hz" else 0.0
+
+
 def _header(data: dict[str, Any]) -> int:
     """Check the instrument and the schema, which come first, and return the schema.
 
@@ -796,7 +816,7 @@ def _header(data: dict[str, Any]) -> int:
     if isinstance(schema, bool) or not isinstance(schema, int):
         raise PatchError([f"schema: expected an integer, found {_kind(schema)}"])
     if not 1 <= schema <= SCHEMA:
-        raise PatchError([f"schema: unsupported version {schema}; this renderer reads schemas 1 and {SCHEMA}"])
+        raise PatchError([f"schema: unsupported version {schema}; this renderer reads schemas 1 to {SCHEMA}"])
     return schema
 
 
@@ -812,11 +832,12 @@ def _sources[S: (Noise, Tone)](
     if not isinstance(tables, list) or not all(isinstance(t, dict) for t in tables):
         problems.add(name, f"expected an array of tables ([[{name}]]), found {_kind(tables)}")
         return None
-    if schema == 1:
-        for j, t in enumerate(tables, 1):
-            if "damping_hz" in t:
-                problems.add(f"{name}[{j}].damping_hz", "unknown field in schema 1")
-        tables = [{**t, "damping_hz": _damped_from(t)} for t in tables]
+    newer = [f.name for f in dataclasses.fields(section) if SINCE.get(f.name, 1) > schema]
+    for j, t in enumerate(tables, 1):
+        for key in newer:
+            if key in t:
+                problems.add(f"{name}[{j}].{key}", f"unknown field in schema {schema}")
+    tables = [{**t, **{key: _before(key, t) for key in newer}} for t in tables]
     built = [_read(problems, f"{name}[{j}]", t, section) for j, t in enumerate(tables, 1)]
     return None if any(b is None for b in built) else tuple(b for b in built if b is not None)
 

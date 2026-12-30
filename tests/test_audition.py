@@ -341,7 +341,7 @@ def edit(path: Path, text: str) -> None:
     os.utime(path, ns=(st.st_atime_ns, st.st_mtime_ns + 10**9))
 
 
-OTHER = EXAMPLE.replace("spacing_hz = 14.0", "spacing_hz = 25.0")
+OTHER = EXAMPLE.replace("spacing_hz     = 14.0", "spacing_hz     = 25.0")
 
 
 def test_audition_plays_the_exact_render_buffer(example: Path) -> None:
@@ -461,7 +461,7 @@ def test_audition_runs_until_interrupted_and_reports_what_it_cannot_play(example
     assert seen["channels"] == STEREO
     example.write_text(EXAMPLE.replace("db          = -6.0", "db          = 12.0"), encoding="utf-8")
     assert audition.audition([example], stream_factory=Stream, out=Collect([])) == REFUSED  # over full scale
-    example.write_text(EXAMPLE.replace("damping    = 0.5", "damping    = 9.0"), encoding="utf-8")
+    example.write_text(EXAMPLE.replace("damping        = 0.5", "damping        = 9.0"), encoding="utf-8")
     assert audition.audition([example], stream_factory=Stream, out=Collect([])) == BAD_INPUT  # invalid
 
     def unsupported(rate: int, _hits: audition.Hits, _out: audition.Writer) -> Stream:
@@ -509,7 +509,7 @@ def test_watching_swaps_buffers_and_keeps_the_last_valid_one(example: Path) -> N
     original = session.hits.fill(48000 // 2)  # the first hit starts playing
     assert session.hits.generation == 0
 
-    edit(example, EXAMPLE.replace("damping    = 0.5", "damping    = 9.0"))
+    edit(example, EXAMPLE.replace("damping        = 0.5", "damping        = 9.0"))
     session.poll()
     wait_for(lambda: said(log, 1))
     assert "[1] invalid patch, still playing the last valid one" in "".join(log)

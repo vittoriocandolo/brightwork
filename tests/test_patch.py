@@ -71,6 +71,7 @@ def test_example_parses() -> None:
         6000.0,
         0.0,
         0.0,
+        0.0,
         220.0,
         0.0,
         10.0,
@@ -119,7 +120,8 @@ def random_patch(rng: np.random.Generator) -> patch.Patch:
             patch.Noise(
                 level_db=float(rng.choice([-math.inf, rng.uniform(-90, 24)])),
                 band_hz=(lo, float(rng.uniform(lo + 1, 20000))),
-                spacing_hz=float(rng.choice([0.0, rng.uniform(1, 200)])),
+                spacing_hz=(spacing := float(rng.choice([0.0, rng.uniform(1, 200)]))),
+                damping_spread=float(rng.uniform(0, 0.5)) if spacing else 0.0,
                 **common(lo),
             ),
         )
@@ -209,7 +211,7 @@ def test_instrument_comes_first(example_dict: dict[str, Any]) -> None:
 def test_schema_versions(example_dict: dict[str, Any]) -> None:
     """Refuse a missing, wrongly typed or newer schema, alone, before any other problem."""
     for bad, message in (
-        (3, "unsupported version 3"),
+        (4, "unsupported version 4"),
         (0, "unsupported version 0"),
         ("1", "expected an integer"),
         (True, "expected an integer"),
@@ -217,7 +219,7 @@ def test_schema_versions(example_dict: dict[str, Any]) -> None:
         assert message in problems(from_dict, dict(example_dict, schema=bad))[0]
     d = {k: v for k, v in example_dict.items() if k != "schema"}
     assert problems(from_dict, d) == ["schema: missing"]
-    assert len(problems(from_dict, dict(example_dict, schema=3, colour="red"))) == 1
+    assert len(problems(from_dict, dict(example_dict, schema=4, colour="red"))) == 1
 
 
 def test_integers_accepted_for_floats_but_not_booleans() -> None:
@@ -392,12 +394,46 @@ def test_tones() -> None:
     assert low.f_ref == low.partials[0][0]
 
 
+def schema_2(d: dict[str, Any]) -> dict[str, Any]:
+    """Return a patch's data as schema 2 wrote it, without the spread of its modes' decays."""
+    old: dict[str, Any] = copy.deepcopy(dict(d, schema=2))
+    for source in old.get("noise", []):
+        del source["damping_spread"]
+    return old
+
+
 def schema_1(d: dict[str, Any]) -> dict[str, Any]:
-    """Return a patch's data as schema 1 wrote it, without where the damping starts."""
-    old: dict[str, Any] = copy.deepcopy(dict(d, schema=1))
+    """Return a patch's data as schema 1 wrote it, without where the damping starts either."""
+    old = schema_2(d)
+    old["schema"] = 1
     for source in (*old.get("noise", []), *old.get("tone", [])):
         del source["damping_hz"]
     return old
+
+
+def test_a_schema_2_patch_decays_as_it_always_did(example_dict: dict[str, Any]) -> None:
+    """Read schema 2 with every mode decaying alike, and write it back as the current schema."""
+    p = from_dict(schema_2(example_dict))
+    assert p == from_dict(example_dict)
+    assert [s.damping_spread for s in p.noise] == [0.0, 0.0]
+    assert to_dict(p)["schema"] == SCHEMA
+
+
+def test_an_older_patch_is_refused_for_a_newer_schemas_field(example_dict: dict[str, Any]) -> None:
+    """Refuse the spread in schemas 1 and 2, which do not have it."""
+    for write, schema in ((schema_1, 1), (schema_2, 2)):
+        old = write(example_dict)
+        old["noise"][0]["damping_spread"] = 0.3
+        assert problems(from_dict, old) == [f"noise[1].damping_spread: unknown field in schema {schema}"]
+
+
+def test_only_modes_spread_their_decays() -> None:
+    """Refuse a spread on continuous noise, which has no modes, and on a tone, which has no such field."""
+    make(**{"noise[1].damping_spread": 0.3})
+    assert reject(**{"noise[2].damping_spread": 0.3}) == [
+        "noise[2].damping_spread: 0.3, but continuous noise has no modes; 0, or a spacing_hz of 1 … 200 Hz",
+    ]
+    assert reject_tone(**{"tone[1].damping_spread": 0.3}) == ["tone[1].damping_spread: unknown field"]
 
 
 def test_a_schema_1_patch_is_damped_from_where_it_always_was() -> None:
@@ -453,6 +489,7 @@ def test_damping_and_bloom_limits() -> None:
         ("noise[1].level_db", [-90, 24], [-90.1, 24.1]),
         ("noise[1].damping", [0, 3], [-0.001, 3.001]),
         ("noise[1].damping_hz", [20, 20000], [19.999, 20000.001]),
+        ("noise[1].damping_spread", [0, 0.5], [-0.001, 0.501]),
         ("noise[2].bloom", [0, 3], [-0.01, 3.01]),
         ("noise[2].chatter", [0, 1], [-0.01, 1.01]),
         ("noise[2].chatter_hz", [10, 4000], [9.9, 4000.1]),

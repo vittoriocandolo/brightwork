@@ -16,6 +16,7 @@ the jumps of x″ and x‴ at every knot, with x and x′ there.
 
 from __future__ import annotations
 
+import itertools
 import math
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
@@ -25,7 +26,7 @@ import numpy as np
 from scipy.optimize import brentq
 
 from . import carrier, spectrum
-from .curve import Curve, amplitude_curve, mapped
+from .curve import Curve, amplitude_curve, faded, mapped
 from .patch import Noise, Patch, Storage, Tone
 from .rattle import Grains, grains
 from .storage import Stored, store
@@ -69,12 +70,13 @@ def drive_alpha(db: float) -> float:
 
 @dataclass(frozen=True)
 class SubBand:
-    """One sub-band of a source: its table's key, its envelope, and the compression and stretch it plays at."""
+    """One sub-band of a source, at one decay rate: its table's key, its envelope, and what it plays the shape at."""
 
     key: carrier.Key  # the table's cache key, without the rate
     env: Curve  # the source's shape on this sub-band's time map
     compression: float
     stretch: float
+    rate: float  # how many times the shape's decibels its modes decay
 
 
 @dataclass(frozen=True)
@@ -90,7 +92,7 @@ class Source:
     chatter_hz: float
     grains: Grains | None  # the take's collisions; None when the source does not rattle
     layout: spectrum.Layout
-    subbands: tuple[SubBand, ...]  # empty when silent
+    subbands: tuple[SubBand, ...]  # every sub-band at the first decay rate, then at the next; empty when silent
 
     @property
     def start(self) -> float:
@@ -140,12 +142,13 @@ def _shape(knots: Sequence[tuple[float, float]]) -> Curve:
 
 @dataclass(frozen=True)
 class NoiseSpec:
-    """Everything a noise source's lines depend on: its cymbal, its strike, its spacing and its band."""
+    """Everything a noise source's lines depend on: its cymbal, its strike, its spacing, its decays and its band."""
 
     kind: str  # "noise" or "modes"
     seed: int
     take: int
     spacing_hz: float
+    spread: float
     band: tuple[float, float]
 
 
@@ -166,7 +169,14 @@ def _spec(p: Patch, s: Noise | Tone, index: int) -> NoiseSpec | ToneSpec:
     """Return everything a source's lines depend on, and nothing else."""
     band = (float(s.band_hz[0]), float(s.band_hz[1]))
     if isinstance(s, Noise):
-        return NoiseSpec("noise" if s.spacing_hz == 0 else "modes", p.seed, p.take, float(s.spacing_hz), band)
+        return NoiseSpec(
+            "noise" if s.spacing_hz == 0 else "modes",
+            p.seed,
+            p.take,
+            float(s.spacing_hz),
+            float(s.damping_spread),
+            band,
+        )
     free = s.phase == "free"
     return ToneSpec(
         p.seed if free else 0,
@@ -191,16 +201,16 @@ def voice(p: Patch) -> Voice:
         gain = 0.0 if s.level_db == -math.inf else 10.0 ** (s.level_db / 20.0)
         subbands: tuple[SubBand, ...] = ()
         if gain:
+            maps = list(zip(lay.compression(s.damping, s.damping_hz), lay.stretch(s.bloom), strict=True))
             subbands = tuple(
                 SubBand(
                     (spec, (lay.f_ref, lay.step, lay.count), b),
-                    mapped(shape, float(r), float(c)),
+                    mapped(faded(shape, rate), float(r), float(c)),
                     float(c),
                     float(r),
+                    rate,
                 )
-                for b, (c, r) in enumerate(
-                    zip(lay.compression(s.damping, s.damping_hz), lay.stretch(s.bloom), strict=True)
-                )
+                for b, (rate, (c, r)) in enumerate(itertools.product(_rates(spec), maps))
             )
         collisions = grains(shape, float(s.grains_hz), float(s.grain_ms), p.seed, p.take) if gain else None
         sources.append(
@@ -224,6 +234,23 @@ def lines(spec: NoiseSpec | ToneSpec) -> carrier.Lines:
     return spectrum.merged(bins, spectrum.calibrated(bins, phasors, spec.band, random=False))
 
 
+def _rates(spec: NoiseSpec | ToneSpec) -> list[float]:
+    """Return the rates a source's lines decay at: only its modes differ."""
+    return [float(r) for r in spectrum.decay_rates(spec.spread if isinstance(spec, NoiseSpec) else 0.0)]
+
+
+def _split(spec: NoiseSpec | ToneSpec, lay: spectrum.Layout) -> list[spectrum.SubBand]:
+    """Return the lines of every sub-band at every decay rate, in the order of a source's sub-bands."""
+    bins, amps = lines(spec)
+    if not isinstance(spec, NoiseSpec) or not spec.spread:
+        return spectrum.split(bins, amps, lay)
+    out = []
+    for share in spectrum.decay_shares(spec.seed, spec.spacing_hz, spec.spread):
+        keep = share > 0
+        out += spectrum.split(bins[keep], amps[keep] * share[keep], lay)
+    return out
+
+
 def tables(v: Voice, rate: int) -> Tables:
     """Return each audible source's sub-band tables at the table rate, computed together and cached.
 
@@ -235,7 +262,7 @@ def tables(v: Voice, rate: int) -> Tables:
 
         def make(i: int, s: Source = s, parts: list[spectrum.SubBand] = parts) -> carrier.Lines:
             if not parts:
-                parts.extend(spectrum.split(*lines(s.spec), s.layout))
+                parts.extend(_split(s.spec, s.layout))
             return parts[i].bins, parts[i].amps
 
         out[s.path] = carrier.tables([sb.key for sb in s.subbands], rate, make)

@@ -218,6 +218,17 @@ def peak_index(shape: Curve) -> int:
     return int(np.flatnonzero(shape.v == 1.0)[0])
 
 
+def faded(shape: Curve, rate: float) -> Curve:
+    """Return the shape decaying `rate` times as many decibels by each knot after its peak: gain^rate there.
+
+    Its knots stay where they are, so it ends when the shape does. For a rate of 1 the shape itself is returned.
+    """
+    if rate == 1:
+        return shape
+    after = peak_index(shape) + 1
+    return amplitude_curve(shape.t, np.concatenate([shape.v[:after], shape.v[after:] ** rate]))
+
+
 def mapped(shape: Curve, r: float = 1.0, s: float = 1.0) -> Curve:
     """Return the shape with its rise r times slower and its decay s times faster (docs/design.md).
 

@@ -32,6 +32,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 import numpy as np
+import scipy.special
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
@@ -51,9 +52,12 @@ NOISE_KEY = b"cymbal/noise/v1"
 PHASE_KEY = b"cymbal/phase/v1"
 DITHER_KEY = b"cymbal/dither/v1"
 GRAINS_KEY = b"cymbal/grains/v1"
+DECAY_KEY = b"cymbal/decay/v1"
 
 MAX_SEED = 2**63 - 1
 MAX_TAKE = 2**31
+SPREAD_REACH = 2.3  # how many standard deviations from the middle a mode's decay rate may lie: 98 in 100 lie within
+RATES_PER_OCTAVE = 2  # rates √2 apart, as far as neighbouring sub-bands' compressions
 MAX_COMPRESSION = 1000.0  # the largest compression or stretch at 20 kHz (docs/design.md: The validated domain)
 
 
@@ -102,6 +106,17 @@ def strike_excitation(seed: int, take: int, cells: int) -> tuple[Floats, Floats]
     _check(seed, take)
     rho, theta = _rayleigh(_stream(STRIKE_KEY, seed, take, words=2 * cells))
     return _readonly(rho), _readonly(theta)
+
+
+@functools.lru_cache(maxsize=32)
+def decay_draws(seed: int, cells: int) -> Floats:
+    """Return z_i for cells 0 … cells − 1, read-only: standard normal, those past ±SPREAD_REACH held there.
+
+    They come from the seed alone, since how fast a mode decays belongs to the cymbal, as where it lies does.
+    """
+    _check(seed)
+    u = _stream(DECAY_KEY, seed, words=cells).astype(float) * 2.0**-53
+    return _readonly(np.clip(scipy.special.ndtri(u), -SPREAD_REACH, SPREAD_REACH))
 
 
 @functools.lru_cache(maxsize=32)
@@ -222,6 +237,23 @@ def tone_lines(
 # Sub-bands (docs/design.md: Damping and bloom).
 
 
+def crossfades(x: Floats, count: int) -> Floats:
+    """Return `count` rows of cos² crossfades between neighbours at positions 0 … count − 1; the rows sum to 1."""
+    w = np.zeros((count, x.size))
+    if count == 1:
+        w[0] = 1.0
+        return w
+    n = count - 1
+    x = np.clip(x, 0.0, n)
+    i = np.minimum(np.floor(x).astype(np.int64), n - 1)
+    frac = x - i
+    cols = np.arange(x.size)
+    # At the ends one window is exactly 1 and its neighbour exactly 0.
+    w[i, cols] = np.where(frac == 1.0, 0.0, np.cos(0.5 * np.pi * frac) ** 2)
+    w[i + 1, cols] = np.where(frac == 0.0, 0.0, np.sin(0.5 * np.pi * frac) ** 2)
+    return w
+
+
 @dataclass(frozen=True)
 class Layout:
     """A source's sub-bands: centres f_ref·2^(b·w), b = 0 … n, with their compressions and stretches."""
@@ -247,19 +279,7 @@ class Layout:
     def windows(self, frequencies: ArrayLike) -> Floats:
         """Return rows of cos² crossfades in log frequency between neighbouring centres; the rows sum to 1."""
         hz = np.asarray(frequencies, dtype=float)
-        w = np.zeros((self.count, hz.size))
-        if self.count == 1:
-            w[0] = 1.0
-            return w
-        n = self.count - 1
-        x = np.clip(np.log2(hz / self.f_ref) / self.step, 0.0, n)
-        i = np.minimum(np.floor(x).astype(np.int64), n - 1)
-        frac = x - i
-        cols = np.arange(hz.size)
-        # At the ends one window is exactly 1 and its neighbour exactly 0.
-        w[i, cols] = np.where(frac == 1.0, 0.0, np.cos(0.5 * np.pi * frac) ** 2)
-        w[i + 1, cols] = np.where(frac == 0.0, 0.0, np.sin(0.5 * np.pi * frac) ** 2)
-        return w
+        return crossfades(np.log2(hz / self.f_ref) / self.step if self.count > 1 else np.zeros(hz.size), self.count)
 
 
 def layout(f_ref: float, damping: float, bloom: float) -> Layout:
@@ -276,6 +296,26 @@ def layout(f_ref: float, damping: float, bloom: float) -> Layout:
 def worst_compression(f_ref: float, damping: float, damping_hz: float, bloom: float) -> float:
     """Return the larger of the compression and the stretch at 20 kHz, which the valid domain bounds."""
     return float(max(max(TOP_HZ / damping_hz, 1.0) ** damping, max(TOP_HZ / f_ref, 1.0) ** bloom))
+
+
+# The spread of the modes' decays (docs/design.md: Decay spread).
+
+
+def decay_rates(spread: float) -> Floats:
+    """Return the rates e^(±spread·SPREAD_REACH) lies within, √2 apart around exactly 1; 1 alone for no spread."""
+    n = math.ceil(RATES_PER_OCTAVE * SPREAD_REACH * spread / math.log(2))
+    return np.asarray(2.0 ** (np.arange(-n, n + 1) / RATES_PER_OCTAVE), dtype=np.float64)
+
+
+def decay_shares(seed: int, spacing: float, spread: float) -> Floats:
+    """Return each mode's share at each of `decay_rates`, one row per rate: a mode's own rate lies between two of them.
+
+    The mode of cell i decays e^(spread·z_i) times as fast as the shape.
+    """
+    cells, _ = mode_bins(seed, spacing)
+    z = decay_draws(seed, cells_below_top(spacing))[cells]
+    count = decay_rates(spread).size
+    return crossfades(RATES_PER_OCTAVE * spread * z / math.log(2) + (count - 1) / 2, count)
 
 
 @dataclass(frozen=True)

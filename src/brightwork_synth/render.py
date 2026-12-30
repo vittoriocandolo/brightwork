@@ -648,6 +648,7 @@ class SourceInfo:
     subbands: int
     modes: int | None = None  # modes within the band's edges
     spacing_hz: float | None = None  # their realized mean spacing
+    spread: float = 0.0  # of their decays
     partials_hz: tuple[float, ...] = ()  # realized partials
     wave: str | None = None
     collisions: int | None = None  # this take's, when the source rattles
@@ -663,7 +664,8 @@ class SourceInfo:
             what = f"continuous noise, {lo:g}–{hi:g} Hz"
         elif self.kind == "modes":
             spacing = f", mean spacing {self.spacing_hz:.2f} Hz" if self.spacing_hz else ""
-            what = f"{self.modes} modes in {lo:g}–{hi:g} Hz{spacing}"
+            decays = f", decays spread {self.spread:g}" if self.spread else ""
+            what = f"{self.modes} modes in {lo:g}–{hi:g} Hz{spacing}{decays}"
         else:
             hz = ", ".join(f"{f:.3f}" for f in self.partials_hz[:SHOWN_PARTIALS]) + (
                 " …" if len(self.partials_hz) > SHOWN_PARTIALS else ""
@@ -687,7 +689,7 @@ def source_info(p: Patch) -> tuple[SourceInfo, ...]:
             hz = bins / spectrum.BINS_PER_HZ
             inside = hz[(hz >= s.band_hz[0]) & (hz <= s.band_hz[1])]
             spacing = float(np.mean(np.diff(inside))) if inside.size > 1 else None
-            info = dataclasses.replace(info, modes=int(inside.size), spacing_hz=spacing)
+            info = dataclasses.replace(info, modes=int(inside.size), spacing_hz=spacing, spread=s.damping_spread)
         elif isinstance(s, Tone):
             partials = tuple(spectrum.grid_bin(f) / spectrum.BINS_PER_HZ for f, _ in s.partials)
             info = dataclasses.replace(info, partials_hz=partials, wave=s.wave)

@@ -14,6 +14,7 @@ from numpy.typing import ArrayLike, NDArray
 from brightwork_synth import carrier, patch, rattle, render, spectrum, voice
 from brightwork_synth.curve import Curve, amplitude_curve, mapped
 from brightwork_synth.patch import Noise, Patch, Tone, loads
+from tools import decays
 
 from .conftest import EXAMPLE, make, make_tone
 
@@ -336,6 +337,37 @@ def test_damping_scales_decay_rates_by_the_compression() -> None:
         s, r = rates[b]
         assert s == 2.0 ** (b / 2)
         assert r / r0 == pytest.approx(s, rel=1e-3)
+
+
+SPREAD = {
+    "noise[1].damping": 1.0,
+    "noise[1].damping_spread": 0.3,
+    "noise[1].bloom": 0.5,
+    "noise[1].spacing_hz": 40.0,
+    "noise[2].level_db": -math.inf,
+}
+
+
+def test_spread_modes_each_decay_at_nearly_their_own_rate() -> None:
+    """Sum every mode at exactly its own rate, and find the render within 25 dB of it, and 1e-10 without any spread."""
+    render, reference, _ = decays.both(make(**SPREAD))
+    assert decays.rms(render - reference) < 10 ** (-25 / 20) * decays.rms(reference)
+    assert not np.array_equal(render, reference)
+    v = voice.voice(make(**{**SPREAD, "noise[1].damping_spread": 0.0}))
+    alike = v.sources[0]
+    assert isinstance(alike.spec, voice.NoiseSpec)
+    t = np.arange(0, 0.12, 1 / 96000)
+    x = decays.played(alike, voice.tables(v, 96000)[alike.path], t)
+    np.testing.assert_allclose(decays.summed(alike, alike.spec, t), x, atol=1e-10)
+
+
+def test_a_spread_lengthens_no_sound_and_changes_no_strike() -> None:
+    """Spread the decays: as long as before, and the same until the decay has begun."""
+    plain, spread = (internal_x(make(**{**SPREAD, "noise[1].damping_spread": s})) for s in (0.0, 0.3))
+    assert plain.size == spread.size
+    rise = int(0.0003 * RATE)  # the shape's peak, before which no mode decays
+    np.testing.assert_allclose(spread[:rise], plain[:rise], atol=1e-12)
+    assert np.max(np.abs(spread - plain)) > 0.01 * np.max(np.abs(plain))
 
 
 @pytest.mark.parametrize("depth", [0.3, 1.0])

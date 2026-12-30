@@ -110,6 +110,15 @@ def modulation(
     return float(np.sqrt(np.sum(power[(f >= lo) & (f < hi)]) / ripple.size))
 
 
+def lines(x: Floats, start_ms: float) -> float:
+    """Return how many equal lines would share the energy of the second from start_ms as evenly, over 2–8 kHz."""
+    n = RATE
+    a = int(start_ms / 1000 * RATE)
+    power = np.abs(np.fft.rfft(x[a : a + n] * np.hanning(n))) ** 2
+    band = power[2000:8000]  # bins 1 Hz apart
+    return float(np.sum(band) ** 2 / np.sum(band**2))
+
+
 def loudness(x: Floats) -> float:
     """Return the largest momentary loudness."""
     return momentary_max(x, RATE)
@@ -268,6 +277,13 @@ def test_raise_the_crash_bloom() -> None:
         return band_energy(x, 8000, 18000, 100, 100) / band_energy(x, 8000, 18000, 25, 40)
 
     assert build_up(audio(more)) > 1.5 * build_up(audio(p))
+
+
+def test_thin_out_the_crash_tail_or_let_it_fade_as_one() -> None:
+    """Raise the spread of the modes' decays, or remove it: fewer lines carry the tail, or more."""
+    p = ref("crash")
+    alike, own, wide = (lines(audio(edit(p, **{"noise[1].damping_spread": s})), 2000.0) for s in (0.0, 0.3, 0.5))
+    assert wide < own < 0.5 * alike
 
 
 def test_make_a_splash_and_a_china_from_the_crash() -> None:
